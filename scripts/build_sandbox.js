@@ -93,7 +93,53 @@ function readCase(id) {
   return null;
 }
 
+
+// Фиксированный архив: следующий замер не должен молча заменить октябрьский.
+function comparison() {
+  const file = 'evals/results-2026-10-05-llm-gpt-5.6-terra.json';
+  const archive = readJson(file);
+  if (archive.summary.cases_sha256 !== casesSha) throw Error('Разметка отличается от октябрьской');
+  const { maskPII } = libValues('src/lib/pii.js', ['maskPII']);
+  const { applyEscalationRules } = libValues('src/lib/escalation.js', ['applyEscalationRules']);
+  const manager = x => x.needs_human === true || x.urgency === 'high';
+  const first = x => Array.isArray(x) ? x[0] : x;
+  const rows = archive.rows.map(({ id, got }) => {
+    const item = readCase(id);
+    const text = maskPII(item.text).text;
+    const { triage, reasons } = applyEscalationRules(text, got, 'флаг модели');
+    const expected = Object.fromEntries(Object.entries(item.expected).map(([k,v]) => [k, first(v)]));
+    return { id, text, expected, before: got, after: triage, reasons };
+  });
+  const count = fn => rows.filter(fn).length;
+  function scores(key) {
+    return {
+      category: count(x => x[key].category === x.expected.category),
+      urgency: count(x => x[key].urgency === x.expected.urgency),
+      flags: count(x => x.expected.needs_human && x[key].needs_human),
+      needed: count(x => manager(x.expected) && manager(x[key])),
+      extra: count(x => !manager(x.expected) && manager(x[key])),
+      total: count(x => manager(x[key])),
+    };
+  }
+  const changed = rows.filter(x => manager(x.before) !== manager(x.after));
+  const titles = {
+    'repair-then-rent-out': 'Компрессор',
+    'spam-supplier-offer': 'Поставщик',
+    'other-hello': 'Приветствие',
+    'mixed-move-install-rental': 'Переезд',
+  };
+  if (changed.length !== Object.keys(titles).length) throw Error('Изменился набор маршрутов');
+  const examples = Object.entries(titles).map(([id,title]) => {
+    const x = changed.find(row => row.id === id);
+    if (!x || !manager(x.after)) throw Error('Проверьте маршрут ' + id);
+    return { id, title, text: x.text, category: x.before.category, urgency: x.before.urgency,
+      confidence: x.before.confidence, reasons: x.reasons.map(r => r.text), needed: manager(x.expected) };
+  });
+  return { file, cases: rows.length, expected: scores('expected'), before: scores('before'), after: scores('after'), examples };
+}
+
 const data = {
+  comparison: comparison(),
   categories: html.LABEL_CATEGORY,
   urgencies: html.LABEL_URGENCY,
   prompt: triage.TRIAGE_SYSTEM_PROMPT,

@@ -1,4 +1,83 @@
 {
+ "comparison": {
+  "file": "evals/results-2026-10-05-llm-gpt-5.6-terra.json",
+  "cases": 42,
+  "expected": {
+   "category": 42,
+   "urgency": 42,
+   "flags": 8,
+   "needed": 14,
+   "extra": 0,
+   "total": 14
+  },
+  "before": {
+   "category": 40,
+   "urgency": 34,
+   "flags": 5,
+   "needed": 11,
+   "extra": 0,
+   "total": 11
+  },
+  "after": {
+   "category": 41,
+   "urgency": 35,
+   "flags": 8,
+   "needed": 14,
+   "extra": 1,
+   "total": 15
+  },
+  "examples": [
+   {
+    "id": "repair-then-rent-out",
+    "title": "Компрессор",
+    "text": "Нужно отремонтировать наш старый компрессор, а потом, может, сдать его вам в аренду. Такое возможно?",
+    "category": "repair",
+    "urgency": "normal",
+    "confidence": 0.9,
+    "reasons": [
+     "несколько просьб: сдать или продать компании своё и ремонт",
+     "предложение поставщика или партнёра, а не заказ"
+    ],
+    "needed": true
+   },
+   {
+    "id": "spam-supplier-offer",
+    "title": "Поставщик",
+    "text": "Добрый день! Мы производитель крепежа и анкеров, предлагаем сотрудничество и скидку 15% для вашей компании. Можем выслать прайс?",
+    "category": "spam",
+    "urgency": "normal",
+    "confidence": 0.98,
+    "reasons": [
+     "предложение поставщика или партнёра, а не заказ"
+    ],
+    "needed": true
+   },
+   {
+    "id": "other-hello",
+    "title": "Приветствие",
+    "text": "Здравствуйте",
+    "category": "other",
+    "urgency": "normal",
+    "confidence": 0.98,
+    "reasons": [
+     "нет сути: только приветствие или контакты"
+    ],
+    "needed": true
+   },
+   {
+    "id": "mixed-move-install-rental",
+    "title": "Переезд",
+    "text": "Планируем переезд офиса в след. месяце, понадобится монтаж серверной стойки после переезда и аренда погрузчика на пару дней. Ростов-на-Дону.",
+    "category": "installation",
+    "urgency": "low",
+    "confidence": 0.91,
+    "reasons": [
+     "несколько просьб: аренда и монтаж"
+    ],
+    "needed": false
+   }
+  ]
+ },
  "categories": {
   "repair": "Ремонт",
   "rental": "Аренда",

@@ -14,13 +14,42 @@
   <p class="by">Сделал <a href="https://tavriq.ru/?r=d">Александр — внедрение ИИ и автоматизации</a> · <a href="https://tavriq.ru/?r=d#contact">написать</a></p>
   <header class="top">
     <h1>Разбор входящих заявок: n8n + LLM</h1>
-    <p class="lead">Сервисная компания получает заявки: ремонт, аренда и монтаж оборудования, вопросы, жалобы, спам. Воркфлоу n8n скрывает контакты, проверяет лимиты, просит модель вернуть JSON по схеме, проверяет ответ кодом и решает, кому отдать заявку.</p>
+    <p class="lead">Кому передать письмо клиента? Сравните решение по ответу модели с тем, что выбрал код после проверки текста.</p>
+    <nav><a href="#compare">Четыре письма</a><a href="#examples">Разобрать заявку</a><a href="#retry">Потерять подтверждение</a></nav>
   </header>
 
-  <section class="card" aria-labelledby="try-title">
+  <section class="card" id="compare" aria-labelledby="compare-title">
+    <h2 id="compare-title">Три пропуска исправлены, одна лишняя проверка</h2>
+    <p class="muted small">Из 42 синтетических заявок маршрут изменился у четырёх. Выберите письмо.</p>
+    <div class="presets" id="letters"></div>
+    <div id="letter" aria-live="polite"></div>
+    <p>Менеджер получает заявку, если есть флаг ручной проверки или высокая срочность. Это видно на <a href="#examples" id="urgent">срочном ремонте</a>.</p>
+    <div id="scores"></div>
+    <p class="muted small">Правила от 02.11 учитывают эти примеры. Пересчёт по сохранённым ответам от 05.10 без нового вызова модели. На новых письмах результат может отличаться.</p>
+    <a href="#retry">Что произойдёт при повторной отправке?</a>
+  </section>
+
+  <section class="card" id="retry" aria-labelledby="retry-title">
+    <h2 id="retry-title">Карточка создана, ответ потерялся</h2>
+    <p>Письмо про компрессор. Приёмник работает в памяти вкладки, без сети и CRM. Перезагрузка очищает журнал.</p>
+    <div class="presets">
+      <button class="primary" id="send">Создать и потерять ответ</button>
+      <button class="chip" id="another" disabled>Новый ID</button>
+      <button class="chip" id="conflict" disabled>Изменить город с прежним ID</button>
+      <button class="chip" id="reset">Сначала</button>
+    </div>
+    <div role="status" id="receipt"></div>
+    <h3>Карточки у приёмника</h3>
+    <div id="cards"></div>
+    <h3>Журнал попыток</h3>
+    <ol id="log"></ol>
+  </section>
+
+  <section class="card" id="examples" aria-labelledby="try-title">
     <h2 id="try-title">Заявка</h2>
     <p class="muted">Пример показывает записанный прогон сразу. «Прогнать вживую» отправляет текст в n8n сейчас.</p>
     <div class="presets" id="presets"></div>
+    <p id="destination" role="status"></p>
     <label for="text" class="sr-only">Текст заявки</label>
     <textarea id="text" rows="4" maxlength="1000" placeholder="Например: нужен монтаж кондиционера в офисе в Казани на следующей неделе"></textarea>
     <div class="row">
@@ -29,7 +58,17 @@
     </div>
     <p id="quota" class="muted small">До 5 живых прогонов в час с одного адреса.</p>
     <p class="muted small">Не пишите настоящие имена и телефоны: текст заявки попадает на публичную доску. Контакты скрываются ещё до модели.</p>
-    <div id="error" class="banner banner-error" hidden></div>
+    <div id="error" role="alert" class="banner banner-error" hidden></div>
+  </section>
+
+  <section class="card" id="result-card" aria-labelledby="result-title" hidden>
+    <h2 id="result-title">Результат</h2>
+    <dl class="result" id="result"></dl>
+    <p id="result-meta" class="muted small"></p>
+    <details class="json">
+      <summary>JSON ответа API</summary>
+      <pre id="json"></pre>
+    </details>
   </section>
 
   <section class="card" aria-labelledby="flow-title">
@@ -49,18 +88,8 @@
     <div id="detail" class="detail" aria-live="polite"></div>
   </section>
 
-  <section class="card" id="result-card" aria-labelledby="result-title" hidden>
-    <h2 id="result-title">Результат</h2>
-    <dl class="result" id="result"></dl>
-    <p id="result-meta" class="muted small"></p>
-    <details class="json">
-      <summary>JSON ответа API</summary>
-      <pre id="json"></pre>
-    </details>
-  </section>
-
   <section class="card" aria-labelledby="evals-title">
-    <h2 id="evals-title">Эталон: 42 размеченные заявки</h2>
+    <h2 id="evals-title">Архив замера до правил</h2>
     <div id="evals"><p class="muted">Загрузка…</p></div>
   </section>
 

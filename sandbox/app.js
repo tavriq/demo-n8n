@@ -167,7 +167,7 @@
         parts.push(runBox('В этом прогоне',
           rt.to === 'manager' ? [tag('warn', 'менеджеру'), ' ' + rt.reasons.join(', ') + '. Telegram: ' + rt.telegram + '.']
             : [tag('ok', 'в общую очередь'), ' человек не нужен, срочности нет.'],
-          h('p', null, 'Запись в журнале видна на ', h('a', { href: '/webhook/board' }, 'доске'), '.')));
+          h('p', null, 'При живом прогоне заявка появится на ', h('a', { href: '/webhook/board' }, 'доске'), '.')));
       }
     }
     return parts;
@@ -186,9 +186,11 @@
   function renderResult() {
     const card = $('result-card');
     const r = current && current.response;
+    $('destination').textContent = '';
     if (!r) { card.hidden = true; return; }
     card.hidden = false;
     const dl = $('result');
+    $('result-title').textContent = 'Результат';
     if (r.ok !== true) {
       dl.replaceChildren(h('dt', null, 'Отказ'), h('dd', null, r.message || r.error || 'заявка не принята'));
       $('result-meta').textContent = current.label;
@@ -196,11 +198,17 @@
       const x = r.result;
       const cat = (data && data.categories[x.category]) || x.category;
       const urg = (data && data.urgencies[x.urgency]) || x.urgency;
+      const route = r.meta.trace.route;
+      $('result-title').textContent = route.to === 'manager' ? 'Адресат — менеджер' : 'Адресат — общая очередь';
+      const reason = route.reasons.join(', ') || 'Нет высокой срочности и флага проверки';
+      $('destination').replaceChildren(h('strong', null, $('result-title').textContent), ' · ' + reason + '. ',
+        h('a', { href: '#result-card' }, 'Все поля'));
       const rows = [
+        ['Причина', reason],
         ['Категория', cat], ['Срочность', urg], ['Город', x.city || 'не указан'],
         ['Бюджет', x.budget_rub !== null ? fmtInt(x.budget_rub) + ' ₽' : 'не указан'],
         ['Суть', x.summary], ['Следующий шаг', x.next_step],
-        ['Нужен человек', x.needs_human ? 'да' : 'нет'], ['Уверенность', String(x.confidence).replace('.', ',')],
+        ['Флаг проверки', x.needs_human ? 'да' : 'нет'], ['Уверенность', String(x.confidence).replace('.', ',')],
       ];
       dl.replaceChildren(...rows.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
       const t = r.meta.trace.timings_ms;
@@ -232,7 +240,7 @@
     }));
   }
   function pressChip(id) {
-    for (const c of document.querySelectorAll('.chip')) c.setAttribute('aria-pressed', String(c.dataset.id === id));
+    for (const c of document.querySelectorAll('#presets .chip')) c.setAttribute('aria-pressed', String(c.dataset.id === id));
   }
   function pickPreset(p, animate) {
     if (busy) return;
@@ -269,6 +277,10 @@
     const text = $('text').value.trim();
     if (!text) { showError('Напишите текст заявки или выберите пример.'); return; }
     if (busy) return;
+    current = null;
+    renderResult();
+    renderDetail();
+    $('text').readOnly = true;
     busy = true;
     hideError();
     pressChip(null);
@@ -302,6 +314,7 @@
       status = 0;
     }
     await pending;
+    $('text').readOnly = false;
     busy = false;
     $('run').textContent = 'Прогнать вживую';
     $('run').disabled = false;
@@ -344,7 +357,7 @@
       ['Категория из 7 вариантов', ratio(e.category.strict),
         'с допустимыми вариантами ' + ratio(e.category.lenient) + '; ответ «всегда ' + catLabel + '» дал бы ' + Math.round(e.baseline_category.accuracy * 100) + '%'],
       ['Срочность', ratio(e.urgency.strict), 'с допустимыми вариантами ' + ratio(e.urgency.lenient)],
-      ['Нужен человек: нашли из тех, кому нужен', ratio(e.needs_human.recall), 'точность ' + ratio(e.needs_human.precision)],
+      ['Флаг проверки среди обязательных', ratio(e.needs_human.recall), 'точность ' + ratio(e.needs_human.precision)],
       ['Город', ratio(e.city), null],
       ['Бюджет', ratio(e.budget), null],
       ['Контакты не попали в ответ', (e.pii.items - e.pii.leaked) + ' из ' + e.pii.items, null],
@@ -377,22 +390,119 @@
     return Array.isArray(v) ? v.map(one).join(' или ') : one(v);
   }
 
+  function renderComparison(c) {
+    const explanations = {
+      'repair-then-rent-out': 'Клиент просит ремонт и предлагает сдать свой компрессор в аренду.',
+      'spam-supplier-offer': 'Производитель предлагает сотрудничество. Такое письмо проверяет менеджер.',
+      'other-hello': 'В письме только приветствие. Нужно уточнить, что случилось.',
+      'mixed-move-install-rental': 'Код нашёл монтаж и аренду. По разметке это один обычный заказ.',
+    };
+    function choose(x) {
+      for (const b of $('letters').children) b.setAttribute('aria-pressed', String(b.dataset.case === x.id));
+      $('letter').replaceChildren(
+        h('blockquote', null, x.text),
+        h('div', { class: 'routes' },
+          h('div', null, '05.10 · Ответ модели', h('strong', null, 'Общая очередь'),
+            data.categories[x.category] + ' · ' + data.urgencies[x.urgency], h('br'), 'Флаг проверки выключен'),
+          h('div', null, '02.11 · После правил', h('strong', null, 'Менеджер'), explanations[x.id])),
+        h('details', null, h('summary', null, x.needed ? 'Пропуск исправлен · детали' : 'Лишняя проверка · детали'),
+          h('p', null, 'Уверенность модели ' + String(x.confidence).replace('.', ',') + '. Правила включили флаг ручной проверки.'),
+          h('ul', null, x.reasons.map(reason => h('li', null, reason)))));
+    }
+    for (const x of c.examples) {
+      const button = h('button', { class: 'chip', 'data-case': x.id }, x.title);
+      button.onclick = () => choose(x);
+      $('letters').append(button);
+    }
+    choose(c.examples[0]);
+    const rows = [
+      ['needed', 'Нужные у менеджера', c.expected.needed],
+      ['extra', 'Лишние у менеджера'],
+      ['total', 'Всего у менеджера'],
+      ['flags', 'Обязательный флаг', c.expected.flags],
+      ['category', 'Категория', c.cases],
+      ['urgency', 'Срочность', c.cases],
+    ];
+    $('scores').replaceChildren(h('table', { class: 'metrics' },
+      h('thead', null, h('tr', null, ['Показатель', '05.10', 'С правилами'].map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', null, rows.map(([key,title,n]) => h('tr', null, h('th', { scope: 'row' }, title),
+        [c.before,c.after].map(score => h('td', null, score[key] + (n ? '/' + n : ''))))))),
+      h('p', { class: 'small muted' }, 'При нескольких допустимых ответах взяли первый. ', link(c.file, 'Архив ответов'), ' · ', link('src/lib/escalation.js', 'Код правил')));
+  }
+
+  // Одна синтетическая операция. Сравниваем все поля этого контракта.
+  function setupReceiver() {
+    const cards = new Map();
+    const original = { id: 'A-1', subject: 'Компрессор', city: 'Казань' };
+    const describe = x => [x.id, x.subject, x.city].join(' · ');
+    let attempts;
+    function update(message) {
+      $('receipt').textContent = 'Попыток ' + attempts + ' · карточек ' + cards.size + '. ' + message;
+      $('cards').replaceChildren(...Array.from(cards.values(), x => h('div', null, describe(x))));
+      if (!cards.size) $('cards').textContent = 'Пока пусто';
+      $('send').textContent = attempts ? 'Повторить с ID A-1' : 'Создать и потерять ответ';
+      $('another').disabled = $('conflict').disabled = attempts < 2;
+    }
+    function receive(x) {
+      const saved = cards.get(x.id);
+      if (!saved) {
+        cards.set(x.id, { ...x });
+        return 'Создана карточка.';
+      }
+      if (saved.subject !== x.subject || saved.city !== x.city) return 'Конфликт. Исходная карточка сохранена без изменений.';
+      return 'Получено подтверждение. Возвращена прежняя карточка.';
+    }
+    function send(x) {
+      const result = receive(x);
+      attempts++;
+      const message = attempts === 1 ? 'Ответ потерян. Повторите с тем же ID.' : result;
+      $('log').append(h('li', null, describe(x) + ' — ' + message));
+      $('log').scrollTop = $('log').scrollHeight;
+      update(message);
+    }
+    $('send').onclick = () => send(original);
+    $('another').onclick = () => send({ ...original, id: 'A-' + (cards.size + 1) });
+    $('conflict').onclick = () => send({ ...original, city: 'Омск' });
+    $('reset').onclick = () => {
+      cards.clear();
+      attempts = 0;
+      $('log').replaceChildren();
+      update('Создайте тестовую карточку A-1.');
+    };
+    $('reset').onclick();
+  }
+
+  setupReceiver();
   // ---- старт ----
   for (const b of document.querySelectorAll('.step')) {
     b.addEventListener('click', () => { selected = b.dataset.step; renderDetail(); });
   }
   $('run').addEventListener('click', runLive);
-  $('text').addEventListener('input', () => { updateChars(); pressChip(null); });
+  $('text').addEventListener('input', () => {
+    updateChars();
+    hideError();
+    if (!current) return;
+    pressChip(null);
+    current = null;
+    ++playId;
+    renderResult();
+    renderDetail();
+    $('run-label').textContent = '';
+    for (const s of STEPS) setStep(s, null, '');
+  });
 
   fetch('/s/data.json', { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then((d) => {
       data = d;
+      renderComparison(d.comparison);
       renderPresets();
+      $('urgent').onclick = () => pickPreset(d.presets.find(p => p.id === 'repair-phone'), false);
       renderEvals();
       const first = d.presets.find((p) => p.response);
       if (first) pickPreset(first, false);
       else renderDetail();
+      if (['#retry', '#compare', '#examples'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView();
     })
     .catch(() => {
       showError('Не удалось загрузить данные песочницы. Живой прогон работает.');
