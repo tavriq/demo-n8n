@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-17",
+  "source": "528907dfd6ccd7ac322c43b728c72ed1581d3e32",
+  "candidate": "9700d5335bd8d8483001fb213afd8e36e17ae321b76a54164a2dfdbc1d12b995",
+  "cases": "617c40a92d227e9d1b2821ddca6bb588effdb3a1925d2364f7bf44b2be63bd11",
+  "input": "2ec24776719874a13f9674958d0d1353613d0d5b319f7f2c178ef317058a5ef9",
+  "workflow": "f1e2550fee63d6f507e8abc4911ef7f9936bb3c32075bedbf6789ce4446f2797",
+  "answers": "a04d2097d5207fb8705144878749764706b63e7b2a4a5e471725d05f4dac305b",
+  "requests": 40,
+  "packages": {
+    "mlx": "0.32.5",
+    "mlx-metal": "0.32.5",
+    "mlx-lm": "0.32.2",
+    "transformers": "5.27.1",
+    "tokenizers": "0.23.3"
+  },
+  "seed": 0,
+  "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+  "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
+  "weightsSHA256": "2a73c6c248601ab904e035548abd8e6abb65ea27dcb5f342fb0a8910eb44173f",
+  "formatSuffix": "\n\nФормат ответа — один голый JSON-объект без Markdown и пояснений. Соблюдай эту JSON Schema:\n",
+  "temperature": 0,
+  "maxTokens": 600
+}
