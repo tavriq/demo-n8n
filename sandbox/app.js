@@ -13,6 +13,7 @@
   let selected = 'model';
   let playId = 0;
   let busy = false;
+  let edited = false;
 
   function h(tag, attrs, ...children) {
     const node = document.createElement(tag);
@@ -178,7 +179,11 @@
   }
 
   function renderDetail() {
-    for (const b of document.querySelectorAll('.step')) b.classList.toggle('selected', b.dataset.step === selected);
+    for (const b of document.querySelectorAll('.step')) {
+      const active = b.dataset.step === selected;
+      b.classList.toggle('selected', active);
+      b.setAttribute('aria-pressed', String(active));
+    }
     $('detail').replaceChildren(...detailFor(selected));
   }
 
@@ -473,12 +478,14 @@
   }
 
   setupReceiver();
+  renderDetail();
   // ---- старт ----
   for (const b of document.querySelectorAll('.step')) {
     b.addEventListener('click', () => { selected = b.dataset.step; renderDetail(); });
   }
   $('run').addEventListener('click', runLive);
   $('text').addEventListener('input', () => {
+    edited = true;
     updateChars();
     hideError();
     if (!current) return;
@@ -491,21 +498,47 @@
     for (const s of STEPS) setStep(s, null, '');
   });
 
-  fetch('/s/data.json', { cache: 'no-cache' })
-    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then((d) => {
-      data = d;
-      renderComparison(d.comparison);
-      renderPresets();
-      $('urgent').onclick = () => pickPreset(d.presets.find(p => p.id === 'repair-phone'), false);
-      renderEvals();
-      const first = d.presets.find((p) => p.response);
-      if (first) pickPreset(first, false);
-      else renderDetail();
-      if (['#retry', '#compare', '#examples'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView();
-    })
-    .catch(() => {
-      showError('Не удалось загрузить данные песочницы. Живой прогон работает.');
+  function unavailableComparison() {
+    $('compare-title').textContent = 'Сравнение маршрутов';
+    $('compare').replaceChildren($('compare-title'),
+      h('p', { role: 'status' }, 'Сравнение недоступно в загруженной версии данных.'),
+      h('a', { href: '#retry' }, 'Проверить повтор без сети'));
+  }
+
+  async function loadData() {
+    try {
+      const response = await fetch('/s/data.json', { cache: 'no-cache' });
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      const payload = await response.json();
+      if (!Array.isArray(payload?.presets)) throw Error('Нет записей');
+      data = payload;
+    } catch {
+      unavailableComparison();
+      $('presets').textContent = 'Не удалось загрузить примеры. Доступность живого разбора неизвестна.';
+      $('evals').textContent = 'Архив замера недоступен.';
       renderDetail();
-    });
+      return;
+    }
+
+    renderPresets();
+    renderEvals();
+    try {
+      if (!data.comparison?.examples?.length) throw Error('Нет сравнения');
+      renderComparison(data.comparison);
+      const urgent = data.presets.find(p => p.id === 'repair-phone');
+      if (urgent) $('urgent').onclick = () => pickPreset(urgent, false);
+    } catch {
+      unavailableComparison();
+    }
+
+    const first = data.presets.find(p => p.response);
+    if (first && !edited && !$('text').value && !busy && !current) pickPreset(first, false);
+    else renderDetail();
+  }
+
+  loadData().finally(() => {
+    if (!edited && !busy && ['#retry', '#compare', '#examples'].includes(location.hash)) {
+      $(location.hash.slice(1)).scrollIntoView();
+    }
+  });
 })();
