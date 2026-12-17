@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadWorkflow, modelView, runCore } = require('../tests/local_core.js');
+const { modelView, runCore } = require('../tests/local_core.js');
 const root = path.join(__dirname, '..');
 const dir = path.join(root, 'evals', 'holdout-100');
 const hash = (data) => createHash('sha256').update(data).digest('hex');
@@ -39,6 +39,14 @@ function makeParser() {
   };
 }
 
+// Историческая таблица относится к конкретному графу, включая код обработки ответа.
+// Не подменяем его новыми правилами и не требуем Git при локальном повторе.
+function baselineWorkflow() {
+  const b = fs.readFileSync(path.join(root, 'evals/fixtures/triage-core-2026-11-02.json'));
+  assert.equal(hash(b), 'f1e2550fee63d6f507e8abc4911ef7f9936bb3c32075bedbf6789ce4446f2797');
+  return b;
+}
+
 function loadData(control = false) {
   const folder = control ? path.join(dir, 'time-check-40') : dir;
   const session = JSON.parse(fs.readFileSync(path.join(folder, 'session.json'), 'utf8'));
@@ -49,7 +57,7 @@ function loadData(control = false) {
   };
   const cases = load('cases.jsonl', session.cases);
   const responses = load('answers.jsonl', session.answers);
-  assert.equal(hash(fs.readFileSync(path.join(root, 'workflows/triage-core.json'))), session.workflow,
+  assert.equal(hash(baselineWorkflow()), session.workflow,
     'Запись сделана на другой версии дерева узлов');
   assert.equal(cases.length, control ? 40 : 100);
   assert.equal(responses.length, cases.length);
@@ -165,7 +173,7 @@ function summarize(rows, column) {
 
 async function measure(control = false) {
   const { cases, responses, session } = loadData(control);
-  const wf = loadWorkflow();
+  const wf = JSON.parse(baselineWorkflow());
   const parse = makeParser();
   const gateway = answerGateway(responses, session.model.split('/').pop());
   const rows = [], llmTable = [], mockTable = [];
@@ -267,4 +275,4 @@ if (require.main === module) {
   measure().then((out) => process.stdout.write(process.argv.includes('--json') ?
     JSON.stringify(out, null, 2) + '\n' : markdown(out))).catch((e) => { console.error(e); process.exitCode = 1; });
 }
-module.exports = { makeParser, fingerprint, answerGateway, loadData, outcome, summarize, measure, markdown };
+module.exports = { baselineWorkflow, makeParser, fingerprint, answerGateway, loadData, outcome, summarize, measure, markdown };

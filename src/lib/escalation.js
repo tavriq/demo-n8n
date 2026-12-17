@@ -22,15 +22,19 @@ const ESC_FILLER = new Set((
 ).split(' '));
 
 // Признаки просьбы или вопроса. Нет ни одного (и нет услуги, поломки, претензии) — «нет просьбы».
-const ESC_REQUEST_RE = /\?|(?<!\p{L})(?:нуж\p{L}*|надо|необходим\p{L}*|требуе?тся|хоч\p{L}*|хотим|хотел\p{L}*|интерес\p{L}*|подскаж\p{L}*|посовету\p{L}*|сколько|скока|почем|можно|прошу|просим|помогите|ищу|ищем|планиру\p{L}*|понадоб\p{L}*|заказ\p{L}*|закаж\p{L}*|предлагаем)(?!\p{L})/iu;
+const ESC_REQUEST_RE = /\?|(?<!\p{L})(?:нуж\p{L}*|надо|необходим\p{L}*|требуе?тся|хоч\p{L}*|хотим|хотел\p{L}*|интерес\p{L}*|подскаж\p{L}*|посовету\p{L}*|сколько|скока|почем|можно|прошу|просим|помогите|ищу|ищем|планиру\p{L}*|понадоб\p{L}*|заказ\p{L}*|закаж\p{L}*|брониру(?:ем|ю)|предлагаем)(?!\p{L})/iu;
 // повелительное наклонение: «почините», «пришлите», «верните» (но не «здравствуйте»)
-const ESC_IMPERATIVE_RE = /(?<!\p{L})(?!здравств|здраств)\p{L}{2,}(?:ите|йте)(?!\p{L})/iu;
+const ESC_IMPERATIVE_RE = /(?<!\p{L})(?!здравств|здраств)\p{L}{2,}(?:ите|йте|ьте)(?!\p{L})/iu;
 // инфинитив в начале фразы: «Смонтировать видеонаблюдение в коттедже»
 const ESC_INFINITIVE_RE = /(?:^|[.!?;\n]\s*)\p{L}{3,}(?:ть|ти)(?:ся)?(?!\p{L})/iu;
 
 // Упоминания услуги не как просьба: «после ремонта», «по ремонту котла», «взяли у вас
 // в прокат», «монтажник», «монтажных компаний». Вырезаются перед подсчётом просьб.
 const ESC_CONTEXT_RES = [
+  // Аренда уже оформлена или относится к помещению. Не считаем её второй
+  // просьбой, если теперь заказчик хочет другую работу.
+  /(?<!\p{L})в аренду (?:мы )?(?:уже )?(?:взяли|взял[аи]?|получили)(?!\p{L})/iu,
+  /(?<!\p{L})(?:подписал\p{L}*|заключил\p{L}*) договор на аренду(?!\p{L})/iu,
   /(?<!\p{L})(?:после|при|по|для|от|во\s+время)\s+(?:\p{L}+\s+)?(?:ремонт|монтаж|установк|аренд|проката|переезд)\p{L}*/iu,
   /(?<!\p{L})(?:взял\p{L}*|брал\p{L}*|арендовал\p{L}*)\s+(?:\p{L}+\s+){0,3}?(?:в|на)\s+(?:аренду|прокат)/iu,
   /(?<!\p{L})монтажн\p{L}*\s+(?:компани|организаци|фирм|контор)\p{L}*/iu,
@@ -71,6 +75,7 @@ const ESC_INTENT_RU = { repair: 'ремонт', rental: 'аренда', installa
 
 // Предложение поставщика или партнёра: не спам и не заказ, а дело для менеджера.
 const ESC_PARTNER_RES = [
+  /(?<!\p{L})(?:можем|готовы|предлагаем) (?:брать|выполнять|обслуживать|подхватывать) (?:ваши )?(?:заказы|заявки|объекты)(?!\p{L})/iu,
   /(?<!\p{L})(?:сотрудничеств|партнерств|дилерств|субподряд)\p{L}*/iu,
   /(?<!\p{L})(?:предлагаем|предложим|готовы\s+(?:поставлять|предложить|продать|поставить)|можем\s+(?:поставлять|предложить|выслать|отправить|прислать|поставить)|вышлем|пришлем)[\s,]+(?:\p{L}+[\s,]+){0,3}?(?:скидк|прайс|каталог|коммерческ|кп(?!\p{L})|поставк|продукци|товар|материал|услуг)\p{L}*/iu,
   /(?<!\p{L})предлагаем\s+(?:\p{L}+\s+){0,2}?(?:вам|вашей\s+компании)(?!\p{L})/iu,
@@ -83,8 +88,7 @@ const ESC_HARD_SPAM_RE = /(?<!\p{L})(?:казино|ставк\p{L}*\s+на\s+с
 
 // Претензия в тексте: категория должна быть complaint.
 const ESC_COMPLAINT_RE = /(?<!\p{L})(?:претензи\p{L}*|жалоб\p{L}*|недовол\p{L}*|возмущ\p{L}*|безобрази\p{L}*|обманул\p{L}*|компенсац\p{L}*|требую|верните[\s,]+(?:\p{L}+[\s,]+)?(?:деньги|оплату|средства|предоплату)|возврат\p{L}*\s+(?:денег|средств|оплаты|предоплаты)|хотим\s+возврат)(?!\p{L})/iu;
-// Срочно (но не «не срочно») и явно не срочно.
-const ESC_URGENT_RE = /(?<!не\s)(?<!\p{L})(?:срочн\p{L}*|немедленн\p{L}*|авари\p{L}*|простаива\p{L}*|сегодня|прямо\s+сейчас|как\s+можно\s+скорее|в\s+течение\s+часа)(?!\p{L})/iu;
+// Явное пожелание отложить работу ограничивает поправку длительности аренды.
 const ESC_NOT_URGENT_RE = /(?<!\p{L})(?:не\s+срочно|несрочно|не\s+горит|не\s+к\s+спеху|не\s+спешим|не\s+торопимся|торопиться\s+некуда|когда\s+будет\s+время)(?!\p{L})/iu;
 // Срок выполнения дальше недели: с ним срочность low законна.
 const ESC_FAR_DEADLINE_RE = /(?<!\p{L})(?:в\s+течени[еи]\s+(?:\p{L}+\s+)?(?:месяц|месяца|недел\p{L}*|квартал\p{L}*|год\p{L}*|полугод\p{L}*)|через\s+(?:\p{N}+\s+|\p{L}+\s+)?(?:месяц\p{L}*|недел\p{L}*|полгода|год\p{L}*|квартал)|в\s+след(?:ующем|\.)?\s*(?:месяц\p{L}*|году|квартал\p{L}*)|на\s+следующей\s+неделе|на\s+будущее|заранее|планиру\p{L}*|в\s+(?:январ|феврал|март|апрел|ма[йе]|июн|июл|август|сентябр|октябр|ноябр|декабр)\p{L}*|к\s+(?:лету|осени|зиме|весне|концу\s+(?:месяца|года|квартала)))(?!\p{L})/iu;
@@ -116,7 +120,7 @@ function escNorm(text) {
 
 // Текст без меток маскирования и вырезанных тегов: «[телефон скрыт]» — не суть заявки.
 function escStripLabels(text) {
-  return escNorm(text).replace(/\[[^\]\n]{0,40}\]/g, ' ');
+  return escNorm(text).replace(/\[(?:(?:телефон|email|ник|ссылка|номер (?:документа|карты)) скрыт[а]?|тег удален)\]/giu, ' ');
 }
 
 // Только приветствие, вежливость, «у меня вопрос», «перезвоните», контакты — сути нет.
@@ -141,6 +145,7 @@ function escIntents(text) {
 
 function escHasRequest(text, intents) {
   const t = escStripLabels(text);
+  if (/\bplease\s+(?:send|install|repair|reserve|book|replace|deliver)\b/i.test(t)) return true;
   return ESC_REQUEST_RE.test(t) || ESC_IMPERATIVE_RE.test(t) || ESC_INFINITIVE_RE.test(t.trim())
     || intents.length > 0 || ESC_COMPLAINT_RE.test(t);
 }
@@ -176,6 +181,13 @@ function applyEscalationRules(text, t, modelFlag) {
     fixes.push({ code: 'category_docs', text: 'category: ' + category + ' → consultation: просят документы, а не работу' });
     category = 'consultation';
   }
+  // Срок аренды не должен заслонить доставку сегодня. Повысить можно и после
+  // двух неудач модели, когда запасной ответ помечен normal. high не понижаем.
+  const signal = prioritySignal(raw, category);
+  if (signal && urgency !== 'high') {
+    fixes.push({ code: 'priority_' + signal, text: 'Повышена срочность. Причина — ' + PRIORITY_TEXT[signal] });
+    urgency = 'high';
+  }
   const term = ESC_TERM_RE.exec(raw);
   if (urgency === 'low' && category !== 'spam' && term && !ESC_FAR_DEADLINE_RE.test(raw) && !ESC_NOT_URGENT_RE.test(raw)) {
     fixes.push({ code: 'urgency_term', text: 'urgency: low → normal: «' + term[0] + '» — срок аренды или работ, а не срок выполнения' });
@@ -201,13 +213,20 @@ function applyEscalationRules(text, t, modelFlag) {
   const services = intents.filter((i) => i !== 'rent_out');
   if (category === 'spam' && services.length) conflicts.push('спам, а в тексте просьба: ' + services.map((i) => ESC_INTENT_RU[i]).join(', '));
   if (category !== 'complaint' && ESC_COMPLAINT_RE.test(raw)) conflicts.push('в тексте претензия, а category ' + category);
-  if (urgency === 'low' && ESC_URGENT_RE.test(raw)) conflicts.push('urgency low, а в тексте «срочно» или «сегодня»');
-  if (urgency === 'high' && ESC_NOT_URGENT_RE.test(raw) && !ESC_URGENT_RE.test(raw)) conflicts.push('urgency high, а в тексте «не срочно»');
+  if (t.urgency === 'low' && signal) conflicts.push('низкая срочность, хотя есть ' + PRIORITY_TEXT[signal]);
+  if (t.urgency === 'high' && ESC_NOT_URGENT_RE.test(raw) && !signal) conflicts.push('urgency high, а в тексте «не срочно»');
   if (conflicts.length) reasons.push({ code: 'contradiction', text: 'поля противоречат: ' + conflicts.join('; ') });
   if (t.needs_human === true && modelFlag) reasons.push({ code: 'model_flag', text: modelFlag });
 
+  // При конфликте с категорией spam не оставляем рекомендацию «удалить».
+  const triage = { ...t, category, urgency, needs_human: t.needs_human === true || reasons.length > 0 };
+  if (urgency === 'high' && (category === 'spam' || t.urgency !== 'high')) {
+    triage.needs_human = true;
+    triage.next_step = 'Сразу проверить заявку вручную и уточнить, что требует срочного решения.';
+    fixes.push({ code: 'priority_review', text: 'Следующий шаг изменён на срочную ручную проверку' });
+  }
   return {
-    triage: { ...t, category, urgency, needs_human: t.needs_human === true || reasons.length > 0 },
+    triage,
     reasons,
     fixes,
   };

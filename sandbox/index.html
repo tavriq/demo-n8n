@@ -15,15 +15,23 @@
   <header class="top">
     <h1>Разбор входящих заявок: n8n + LLM</h1>
     <p class="lead">Кому передать письмо клиента? Сравните решение по ответу модели с тем, что выбрал код после проверки текста.</p>
-    <nav><a href="#compare">Четыре письма</a><a href="#examples">Разобрать заявку</a><a href="#retry">Потерять подтверждение</a></nav>
+    <nav><a href="#priority">Срочные заявки</a><a href="#compare">Четыре письма</a><a href="#examples">Разобрать заявку</a><a href="#retry">Потерять подтверждение</a></nav>
   </header>
+
+  <section class="card" id="priority" aria-labelledby="priority-title">
+    <div class="head-row">
+      <h2 id="priority-title">Если модель пропустит срочное</h2>
+      <span class="small muted">Тест на 200 вымышленных заявках</span>
+    </div>
+    <div id="priority-demo"><p>Загружаем примеры…</p></div>
+  </section>
 
   <section class="card" id="compare" aria-labelledby="compare-title">
     <h2 id="compare-title">Три пропуска исправлены, одна лишняя проверка</h2>
     <p class="muted small">Из 42 синтетических заявок маршрут изменился у четырёх. Выберите письмо.</p>
     <div class="presets" id="letters"></div>
     <div id="letter" aria-live="polite"></div>
-    <p>Менеджер получает заявку, если есть флаг ручной проверки или высокая срочность. Это видно на <a href="#examples" id="urgent">срочном ремонте</a>.</p>
+    <p>В очередь менеджера попадают срочные заявки и те, которым нужна ручная проверка. Это видно на <a href="#examples" id="urgent">срочном ремонте</a>.</p>
     <div id="scores"></div>
     <p class="muted small">Правила от 02.11 учитывают эти примеры. Пересчёт по сохранённым ответам от 05.10 без нового вызова модели. На новых письмах результат может отличаться.</p>
     <a href="#retry">Что произойдёт при повторной отправке?</a>
@@ -52,12 +60,13 @@
     <p id="destination" role="status"></p>
     <label for="text" class="sr-only">Текст заявки</label>
     <textarea id="text" rows="4" maxlength="1000" placeholder="Например: нужен монтаж кондиционера в офисе в Казани на следующей неделе"></textarea>
+    <label class="manual-priority"><input type="checkbox" id="priority-flag"> Нужна срочная проверка</label>
     <div class="row">
       <span id="chars" class="muted">0 / 1000</span>
       <button type="button" id="run" class="primary">Прогнать вживую</button>
     </div>
     <p id="quota" class="muted small">До 5 живых прогонов в час с одного адреса.</p>
-    <p class="muted small">Не пишите настоящие имена и телефоны: текст заявки попадает на публичную доску. Контакты скрываются ещё до модели.</p>
+    <p class="muted small">Используйте вымышленные данные. Текст может появиться на публичной доске. В демо нет дежурного, уведомления отключены.</p>
     <div id="error" role="alert" class="banner banner-error" hidden></div>
   </section>
 

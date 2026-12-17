@@ -9,6 +9,11 @@ for (const f of ['summary', 'next_step', 'city']) {
   const m = maskPII(t[f]);
   if (m.total) { t[f] = m.text; outPii += m.total; }
 }
+// Если модель перенесла телефон в числовую сумму, скроем его и на доске.
+if (t.budget_rub != null && maskPII(String(t.budget_rub)).total) {
+  t.budget_rub = null;
+  outPii++;
+}
 if (outPii) {
   if (t.city && /скрыт/.test(t.city)) t.city = null;
   t.needs_human = true;

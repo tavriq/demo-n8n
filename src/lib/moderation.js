@@ -15,6 +15,6 @@ function isRude(...texts) {
 function hiddenReason(r) {
   if (isRude(r.text_masked, r.summary, r.next_step, r.city)) return 'грубая лексика';
   if (r.category === 'spam') return 'похоже на спам';
-  if (r.needs_human === true || r.needs_human === 'true' || r.needs_human === 1) return 'ждёт менеджера: жалоба или неясная заявка';
+  if (r.needs_human === true || r.needs_human === 'true' || r.needs_human === 1) return 'ждёт менеджера';
   return null;
 }

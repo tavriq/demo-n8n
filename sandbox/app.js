@@ -109,7 +109,7 @@
         h('blockquote', null, r.meta.text_masked)));
     } else if (step === 'limits') {
       parts.push(h('h3', null, '2. Лимиты и бюджет'),
-        h('p', null, 'Перед вызовом модели n8n читает журнал за 24 часа (Data Table) и считает: не больше ' + L.ip_hour + ' заявок в час с одного адреса, ' + L.source_hour + ' в час на API и отдельно на форму, ' + fmtInt(L.daily_tokens) + ' токенов в день с резервом на две попытки. Превышение — вежливый отказ 429 без вызова модели. Пустой или длинный текст — 400.'),
+        h('p', null, 'Перед вызовом модели n8n читает журнал за 24 часа (Data Table) и считает: не больше ' + L.ip_hour + ' заявок в час с одного адреса, ' + L.source_hour + ' в час на API и отдельно на форму, ' + fmtInt(L.daily_tokens) + ' токенов в день с резервом на две попытки. При нехватке токенов допустимая заявка сохраняется для ручной проверки. Лимит частоты по-прежнему даёт ошибку 429. Пустой или слишком длинный текст вернёт ошибку 400.'),
         h('p', { class: 'small' }, 'Код: ', link('src/nodes/guard.js', 'src/nodes/guard.js'), '.'));
       if (ok) {
         const lim = tr.limits;
@@ -123,7 +123,7 @@
         h('p', null, 'HTTP Request в OpenAI-совместимый chat/completions: temperature 0, structured outputs (response_format — JSON-схема в режиме strict). Текст клиента идёт между тегами <заявка> и </заявка>: модель считает его данными, а не инструкциями. Теги внутри текста вырезаются.'),
         h('details', null, h('summary', null, 'Промпт целиком'), h('pre', null, data ? data.prompt : '')));
       if (ok && r.mode === 'mock') {
-        parts.push(runBox('В этом прогоне', 'Модель отключена: ответ дала заглушка по ключевым словам, 0 токенов.'));
+        parts.push(runBox('В этом прогоне', tr.check.budget_fallback ? 'На запрос к модели не хватает токенов. Назначена ручная проверка. Расход 0 токенов.' : 'Сработала заглушка по ключевым словам. Расход 0 токенов.'));
       } else if (ok) {
         const a1 = tr.attempts[0];
         parts.push(runBox('В этом прогоне',
@@ -148,27 +148,27 @@
       }
     } else if (step === 'retry') {
       parts.push(h('h3', null, '5. Повтор'),
-        h('p', null, 'Если ответ не прошёл проверку или API вернул ошибку, n8n один раз повторяет запрос и дописывает в него список ошибок. Снова не вышло — заявка не теряется: уходит человеку с category=other и needs_human=true.'));
+        h('p', null, 'При сбое n8n повторяет запрос один раз. После двух ошибок ставит заявку в очередь менеджера. Проверка срочности по тексту работает и при таком сбое.'));
       if (ok && r.mode !== 'mock') {
         if (tr.attempts.length > 1) {
           const a2 = tr.attempts[1];
           parts.push(runBox('В этом прогоне',
             a2.ok ? tag('ok', 'попытка 2 прошла проверку') : tag('fail', 'попытка 2 не прошла: ' + a2.errors.join('; ')),
             a2.raw !== null ? h('pre', null, prettyRaw(a2.raw)) : null,
-            tr.check.fallback ? h('p', null, 'Обе попытки неудачны: заявка ушла человеку.') : null));
+            tr.check.fallback ? h('p', null, 'Обе попытки завершились ошибкой. Нужна ручная проверка.') : null));
         } else {
           parts.push(runBox('В этом прогоне', 'Не понадобился: первый ответ прошёл проверку.'));
         }
       }
     } else if (step === 'route') {
       parts.push(h('h3', null, '6. Маршрут'),
-        h('p', null, 'Каждая заявка пишется в журнал (Data Table) и появляется на публичной доске. Кого звать, решает код, а не уверенность модели: жалоба; нет сути или просьбы; несколько просьб; предложение поставщика или партнёра; поля противоречат тексту или друг другу. Таким и срочным заявкам — уведомление менеджеру в Telegram (в демо нода выключена: некому читать). Ещё код правит два поля: просят документы, а не работу — консультация; «аренда на месяц» — срок аренды, а не срок выполнения.'));
+        h('p', null, 'В журнале n8n отмечает для менеджера срочные заявки, жалобы и обращения, которые требуют уточнения. После ответа модели код проверяет, есть ли в письме признаки аварии, простоя или близкого срока. Они могут повысить приоритет. На доске видны последние 20 заявок. В демо уведомления выключены.'));
       if (ok) {
         const rt = tr.route;
         parts.push(runBox('В этом прогоне',
           rt.to === 'manager' ? [tag('warn', 'менеджеру'), ' ' + rt.reasons.join(', ') + '. Telegram: ' + rt.telegram + '.']
             : [tag('ok', 'в общую очередь'), ' человек не нужен, срочности нет.'],
-          h('p', null, 'При живом прогоне заявка появится на ', h('a', { href: '/webhook/board' }, 'доске'), '.')));
+          h('p', null, 'Последние результаты живых прогонов видны на ', h('a', { href: '/webhook/board' }, 'доске'), '.')));
       }
     }
     return parts;
@@ -218,7 +218,7 @@
       dl.replaceChildren(...rows.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
       const t = r.meta.trace.timings_ms;
       $('result-meta').textContent = current.label + ' · внутри n8n ' + fmtMs(t.total)
-        + (r.mode === 'mock' ? ' · заглушка без модели' : ' · ' + fmtInt(r.meta.tokens_in + r.meta.tokens_out) + ' токенов · ' + r.meta.model);
+        + (r.mode === 'mock' ? (r.meta.trace.check.budget_fallback ? ' · проверка без модели, 0 токенов' : ' · заглушка без модели') : ' · ' + fmtInt(r.meta.tokens_in + r.meta.tokens_out) + ' токенов · ' + r.meta.model);
     }
     $('json').textContent = JSON.stringify(r, null, 2);
   }
@@ -250,6 +250,7 @@
   function pickPreset(p, animate) {
     if (busy) return;
     $('text').value = p.text;
+    $('priority-flag').checked = false;
     updateChars();
     pressChip(p.id);
     hideError();
@@ -286,6 +287,7 @@
     renderResult();
     renderDetail();
     $('text').readOnly = true;
+    $('priority-flag').disabled = true;
     busy = true;
     hideError();
     pressChip(null);
@@ -310,7 +312,7 @@
       const res = await fetch('/webhook/triage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify($('priority-flag').checked ? { text, urgent: true } : { text }),
         cache: 'no-store',
       });
       status = res.status;
@@ -320,6 +322,7 @@
     }
     await pending;
     $('text').readOnly = false;
+    $('priority-flag').disabled = false;
     busy = false;
     $('run').textContent = 'Прогнать вживую';
     $('run').disabled = false;
@@ -484,6 +487,7 @@
     b.addEventListener('click', () => { selected = b.dataset.step; renderDetail(); });
   }
   $('run').addEventListener('click', runLive);
+  $('priority-flag').addEventListener('change', () => $('text').dispatchEvent(new Event('input')));
   $('text').addEventListener('input', () => {
     edited = true;
     updateChars();
@@ -497,6 +501,73 @@
     $('run-label').textContent = '';
     for (const s of STEPS) setStep(s, null, '');
   });
+
+  function renderPriority(p) {
+    const root = $('priority-demo');
+    if (!p?.items?.length || !p.totals?.after) {
+      root.textContent = 'Примеры приоритета сейчас недоступны.';
+      return;
+    }
+    const letters = h('div', { class: 'presets', role: 'group', 'aria-label': 'Выберите заявку' });
+    const text = h('blockquote');
+    const modes = h('div', { class: 'priority-modes', role: 'group', 'aria-label': 'Условия разбора' });
+    const answer = h('div', { 'aria-live': 'polite', 'aria-atomic': 'true' });
+    const choices = { real: 'Ответ Terra', fault: 'Ошибка приоритета', empty: 'Нет токенов' };
+    let active = p.items[0];
+    let mode = 'fault';
+    function side(name, r) {
+      return h('div', null, h('span', { class: 'muted small' }, name),
+        h('strong', null, !r ? 'Отказ 429' : r.manager ? 'Менеджеру' : 'Общая очередь'),
+        h('span', { class: 'small' }, !r ? 'Заявка не сохранена' :
+          r.high ? 'Высокий приоритет' : r.manager ? 'Ручная проверка' : 'Без срочной отметки'));
+    }
+    function showScenario() {
+      for (const b of letters.children) b.setAttribute('aria-pressed', String(b.dataset.id === active.id));
+      for (const b of modes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+      text.textContent = active.text;
+      const [a, b] = active[mode];
+      const hint = mode === 'real' ? 'Пересчёт по сохранённому ответу GPT-5.6 Terra. 17 декабря 2026 года.' :
+        mode === 'fault' ? 'Имитируем ошибку. Убираем срочность и флаг проверки из ответа модели.' :
+          'Дневного бюджета на модель не хватает. Вызовов модели и расхода токенов нет.';
+      const reason = {
+        h051: 'Пока склад простаивает, клиенту нужна подмена погрузчика.',
+        h041: 'Клиенту нужна доставка сегодня. Две недели — срок аренды.',
+        u030: 'Из трубы хлещет кипяток. Даже без слова «срочно» видна опасность.',
+        h039: 'Клиент прямо пишет, что срочный выезд не нужен.',
+        u005: 'Клиент уже запустил цех. Оставшуюся работу просит сделать завтра.',
+      }[active.id];
+      const note = mode === 'empty' ? 'В этом режиме все принятые заявки ждут ручной проверки. ' :
+        b.high && !active.urgent ? 'Ложная тревога. Правила сохраняют высокий приоритет модели. ' : '';
+      answer.replaceChildren(h('p', { class: 'priority-note muted small' }, hint),
+        h('div', { class: 'routes' }, side('До доработки', a), side('После доработки', b)),
+        h('p', { class: 'priority-verdict' }, note + reason));
+    }
+    for (const c of p.items) {
+      const b = h('button', { type: 'button', class: 'chip', 'data-id': c.id }, c.label);
+      b.addEventListener('click', () => { active = c; showScenario(); });
+      letters.append(b);
+    }
+    for (const [k, label] of Object.entries(choices)) {
+      const b = h('button', { type: 'button', 'data-mode': k }, label);
+      b.addEventListener('click', () => { mode = k; showScenario(); });
+      modes.append(b);
+    }
+    const { before, after, brokenBefore, brokenAfter } = p.totals;
+    const metric = (title, first, last) => h('div', null, h('dt', null, title),
+      h('dd', null, h('span', null, first, ' → '), last));
+    const metrics = h('dl', { class: 'priority-metrics' },
+      metric('Верный маршрут из ' + after.n, before.correct, after.correct),
+      metric('Лишние проверки', before.extra, after.extra),
+      metric('Пропуски при сбое', brokenBefore.urgentMiss, brokenAfter.urgentMiss));
+    root.replaceChildren(letters, text, modes, answer, metrics,
+      h('details', null, h('summary', null, 'Как считали и где остались ошибки'),
+        h('p', null, 'Первые два показателя рассчитаны по ответам Terra. Модель сама отметила все ' +
+          after.urgent + ' срочных заявок. Высокую метку ошибочно получили ещё ' + after.wrongHigh +
+          '. Менеджеру по делу попали ' + after.hit + ' из ' + after.required + ' нужных обращений.'),
+        h('p', null, 'В третьем показателе мы специально занизили приоритет и сняли флаг проверки у всех ответов. Считали, сколько срочных осталось в общей очереди.'),
+        h('p', null, 'Правила уточняли на этих примерах. Для нового потока результат может отличаться. В демо виден маршрут, уведомления отключены.')));
+    showScenario();
+  }
 
   function unavailableComparison() {
     $('compare-title').textContent = 'Сравнение маршрутов';
@@ -513,6 +584,7 @@
       if (!Array.isArray(payload?.presets)) throw Error('Нет записей');
       data = payload;
     } catch {
+      renderPriority(null);
       unavailableComparison();
       $('presets').textContent = 'Не удалось загрузить примеры. Доступность живого разбора неизвестна.';
       $('evals').textContent = 'Архив замера недоступен.';
@@ -520,6 +592,7 @@
       return;
     }
 
+    renderPriority(data.priority);
     renderPresets();
     renderEvals();
     try {
@@ -537,7 +610,7 @@
   }
 
   loadData().finally(() => {
-    if (!edited && !busy && ['#retry', '#compare', '#examples'].includes(location.hash)) {
+    if (!edited && !busy && ['#retry', '#compare', '#examples', '#priority'].includes(location.hash)) {
       $(location.hash.slice(1)).scrollIntoView();
     }
   });

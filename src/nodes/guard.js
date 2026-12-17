@@ -21,6 +21,7 @@ const tokensToday = rows
 
 let decision = 'allow';
 let httpStatus = 200;
+let budgetReview = false;
 if (ctx.input_error) {
   decision = ctx.input_error;
   httpStatus = 400;
@@ -31,13 +32,21 @@ if (ctx.input_error) {
   decision = 'rate_limited_global';
   httpStatus = 429;
 } else if (ctx.mode === 'llm' && tokensToday + ctx.reserve_tokens > ctx.daily_token_budget) {
-  decision = 'daily_budget';
-  httpStatus = 429;
+  // Служебный замер должен явно увидеть отказ. Допустимые обращения
+  // из формы и API принимаем без вызова модели, все — с ручной проверкой.
+  // Все ограничения частоты остаются выше этой ветки.
+  budgetReview = !!ctx.text_masked && !ctx.bypass_hourly &&
+    (ctx.source === 'api' || ctx.source === 'form');
+  if (!budgetReview) {
+    decision = 'daily_budget';
+    httpStatus = 429;
+  }
 }
 
 return [{
   json: {
     ...ctx,
+    ...(budgetReview ? { mode: 'mock', budget_review: true, llm_body: null } : {}),
     decision,
     allowed: decision === 'allow',
     http_status: httpStatus,

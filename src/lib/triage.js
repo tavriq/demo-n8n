@@ -169,26 +169,26 @@ function costRub(tokensIn, tokensOut, priceIn, priceOut) {
   return Math.round(((Number(tokensIn) || 0) * priceIn + (Number(tokensOut) || 0) * priceOut) / 1e4) / 100;
 }
 
-// Текст ошибки уходит в журнал: адреса из него вырезаются, чтобы туда не попал
-// адрес шлюза (в нём бывает идентификатор аккаунта).
-function cleanError(msg) {
-  return String(msg == null ? '' : msg).replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[адрес]').slice(0, 120);
-}
+// Повтор, журнал и трасса не должны содержать произвольный текст ошибки шлюза.
+const LLM_ERROR_TYPES = new Set([
+  'invalid_request_error', 'rate_limit_error', 'rate_limit_exceeded', 'authentication_error',
+  'permission_error', 'server_error', 'api_error', 'insufficient_quota', 'overloaded_error',
+]);
 
 // Разбор выхода HTTP Request ноды (fullResponse + neverError) для chat/completions.
 // raw — текст ответа модели как есть (до 2000 символов), для трассы в ответе API.
 function parseLlmResponse(http) {
   if (!http || typeof http !== 'object') return { ok: false, errors: ['пустой ответ HTTP-ноды'], usage: llmTokens(null) };
   if (http.error) {
-    const msg = typeof http.error === 'string' ? http.error : (http.error.message || 'ошибка сети');
-    return { ok: false, errors: ['сеть: ' + cleanError(msg)], usage: llmTokens(null) };
+    return { ok: false, errors: ['ошибка сети'], usage: llmTokens(null) };
   }
   const status = Number(http.statusCode);
   const body = http.body;
   if (status !== 200) {
     const e = body && typeof body === 'object' && body.error && typeof body.error === 'object' ? body.error : {};
-    const t = String(e.type || e.code || 'unknown').slice(0, 40);
-    return { ok: false, errors: ['HTTP ' + status + ' ' + cleanError(t)], usage: llmTokens(null) };
+    const type = LLM_ERROR_TYPES.has(e.type || e.code) ? (e.type || e.code) : 'unknown';
+    const code = Number.isInteger(status) && status >= 100 && status <= 599 ? status : 'unknown';
+    return { ok: false, errors: ['HTTP ' + code + ' ' + type], usage: llmTokens(null) };
   }
   if (!body || typeof body !== 'object') return { ok: false, errors: ['тело ответа не JSON'], usage: llmTokens(null) };
   const usage = llmTokens(body.usage);

@@ -6,7 +6,7 @@ const assert = require('assert/strict');
 
 const ctx = {};
 vm.createContext(ctx);
-for (const f of ['pii', 'mock', 'triage', 'html', 'escalation']) {
+for (const f of ['pii', 'mock', 'triage', 'html', 'priority', 'escalation']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', f + '.js'), 'utf8'), ctx);
 }
 const { maskPII, mockTriage, validateTriage, parseLlmResponse, buildLlmBody, escapeHtml, formatInt, formatRub, costRub,

@@ -100,13 +100,16 @@ function comparison() {
   const archive = readJson(file);
   if (archive.summary.cases_sha256 !== casesSha) throw Error('Разметка отличается от октябрьской');
   const { maskPII } = libValues('src/lib/pii.js', ['maskPII']);
-  const { applyEscalationRules } = libValues('src/lib/escalation.js', ['applyEscalationRules']);
+  const graph = JSON.parse(require('./measure_holdout.js').baselineWorkflow());
+  const archived = graph.nodes.find(n => n.name === 'Правила поверх ответа').parameters.jsCode;
+  const apply = new vm.Script('(function(){\n' + archived + '\n})()');
   const manager = x => x.needs_human === true || x.urgency === 'high';
   const first = x => Array.isArray(x) ? x[0] : x;
   const rows = archive.rows.map(({ id, got }) => {
     const item = readCase(id);
     const text = maskPII(item.text).text;
-    const { triage, reasons } = applyEscalationRules(text, got, 'флаг модели');
+    const json = { text_masked: text, triage: got, result_mode: 'llm' };
+    const { triage, rules: { reasons } } = apply.runInNewContext({ $input: { first: () => ({ json }) } })[0].json;
     const expected = Object.fromEntries(Object.entries(item.expected).map(([k,v]) => [k, first(v)]));
     return { id, text, expected, before: got, after: triage, reasons };
   });
@@ -138,25 +141,58 @@ function comparison() {
   return { file, cases: rows.length, expected: scores('expected'), before: scores('before'), after: scores('after'), examples };
 }
 
-const data = {
-  comparison: comparison(),
-  categories: html.LABEL_CATEGORY,
-  urgencies: html.LABEL_URGENCY,
-  prompt: triage.TRIAGE_SYSTEM_PROMPT,
-  schema: triage.TRIAGE_SCHEMA,
-  limits,
-  presets,
-  evals,
-};
-const text = JSON.stringify(data, null, 1) + '\n';
-const out = path.join(ROOT, 'sandbox/data.json');
-if (process.argv.includes('--check')) {
-  if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== text) {
-    console.error('устарел sandbox/data.json — запустите node scripts/build_sandbox.js');
-    process.exit(1);
+// Срезы для показа. Ответы сверяются с полным запросом модели, включая схему.
+// Третий сценарий проходит оба графа с нулевым бюджетом без сетевых вызовов.
+async function priorityDemo() {
+  const { baselineWorkflow } = require('./measure_holdout.js');
+  const { measurePriority } = require('./measure_priority.js');
+  const { runCore, loadWorkflow } = require('../tests/local_core.js');
+  const result = await measurePriority();
+  const old = JSON.parse(baselineWorkflow());
+  const current = loadWorkflow();
+  const env = { LLM_MODEL: 'offline', LLM_API_KEY: 'offline', LLM_BASE_URL: 'http://127.0.0.1:1/v1', DAILY_TOKEN_BUDGET: '0' };
+  const names = { h051: 'Простой склада', h041: 'Доставка сегодня', u030: 'Авария', h039: 'Без спешки', u005: 'Уже починили' };
+  const items = [];
+  const card = x => ({ high: x.urgency === 'high', manager: x.urgency === 'high' || x.needs_human });
+  for (const [id, label] of Object.entries(names)) {
+    const c = result.rows.find(r => r.id === id);
+    const previous = await runCore(c.text, { env, wf: old });
+    const next = await runCore(c.text, { env, wf: current });
+    const r = next.json.response;
+    if (previous.json.response.error !== 'daily_budget' || previous.table.length !== 0 ||
+        next.table.length !== 1 || r.meta.attempts || !r.meta.trace.check.budget_fallback ||
+        r.meta.trace.route.to !== 'manager') throw Error('Неожиданный сценарий лимита ' + id);
+    items.push({ id, label, text: c.text, urgent: c.expected.urgency === 'high',
+      real: [card(c.before), card(c.after)], fault: [card(c.brokenBefore), card(c.brokenAfter)],
+      empty: [null, card(r.result)] });
   }
-} else {
-  fs.writeFileSync(out, text);
-  console.log('собрано: sandbox/data.json, пресетов с записью ' + presets.filter((p) => p.response).length + ' из '
-    + presets.length + ', эталон: ' + (evals ? evals.file : 'нет прогона на текущих кейсах'));
+  return { items, totals: result.report.total };
 }
+
+async function build() {
+  const priority = await priorityDemo();
+  const data = {
+    priority,
+    comparison: comparison(),
+    categories: html.LABEL_CATEGORY,
+    urgencies: html.LABEL_URGENCY,
+    prompt: triage.TRIAGE_SYSTEM_PROMPT,
+    schema: triage.TRIAGE_SCHEMA,
+    limits,
+    presets,
+    evals,
+  };
+  const text = JSON.stringify(data, null, 1) + '\n';
+  const out = path.join(ROOT, 'sandbox/data.json');
+  if (process.argv.includes('--check')) {
+    if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== text) {
+      console.error('устарел sandbox/data.json — запустите node scripts/build_sandbox.js');
+      process.exit(1);
+    }
+  } else {
+    fs.writeFileSync(out, text);
+    console.log('собрано: sandbox/data.json, пресетов с записью ' + presets.filter((p) => p.response).length + ' из '
+      + presets.length + ', эталон: ' + (evals ? evals.file : 'нет прогона на текущих кейсах'));
+  }
+}
+build().catch(e => { console.error(e); process.exitCode = 1; });
