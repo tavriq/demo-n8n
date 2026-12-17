@@ -179,7 +179,7 @@ textarea {
 .step.done { border-color: var(--ok); background: var(--ok-soft); }
 .step.warn { border-color: var(--warn); background: var(--warn-soft); }
 .step.fail { border-color: var(--error); background: var(--error-soft); }
-.step.skip { border-style: dashed; opacity: 0.6; }
+.step.skip { border-style: dashed; }
 @keyframes pulse { 50% { border-color: var(--border); } }
 
 @media (max-width: 880px) {
