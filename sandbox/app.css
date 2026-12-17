@@ -270,6 +270,8 @@ section { scroll-margin-top: 12px; }
 .routes div, #receipt { background: var(--surface-2); padding: 12px; border-radius: 8px; }
 .routes div:last-child { background: var(--accent-soft); }
 .routes strong { display: block; font-size: 1.1rem; margin: 3px 0; }
+#urgent { white-space: nowrap; }
+#scores thead th:nth-child(2), #scores td { white-space: nowrap; }
 #scores th, #scores td { text-align: right; padding: 6px 3px; }
 #scores th:first-child { text-align: left; font-weight: normal; width: 54%; }
 #scores th { border-bottom: 1px solid var(--border); }
@@ -282,6 +284,7 @@ section { scroll-margin-top: 12px; }
   .card { padding: 14px; }
   #letters { display: grid; grid-template-columns: repeat(2, 1fr); }
   #letters button { padding: 4px; }
+  #scores th:first-child { width: auto; }
   .metrics { font-size: .875rem; overflow-wrap: anywhere; }
   .metrics td:last-child { white-space: normal; }
 }
