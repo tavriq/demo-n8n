@@ -4,18 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Разбор заявок n8n</title>
+<title>Разбор заявок n8n — tavriq</title>
 <meta name="description" content="Демо: воркфлоу n8n разбирает заявку клиента моделью и показывает каждый шаг — маскировку, лимиты, ответ модели, проверку, маршрут.">
 <link rel="stylesheet" href="/s/app.css">
 <script src="/s/app.js" defer></script>
 </head>
 <body>
 <main class="wrap">
-  <p class="by">Сделал <a href="https://tavriq.ru/?r=d">Александр — внедрение ИИ и автоматизации</a> · <a href="https://tavriq.ru/?r=d#contact">написать</a></p>
+  <nav class="site-links" aria-label="Портфолио">
+    <a class="site-brand" href="https://tavriq.ru/?r=d" aria-label="tavriq — главная">
+      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32">
+        <rect width="32" height="32" rx="9" fill="#2d43f0"/>
+        <path d="M13 7v14.5c0 2.2 1.3 3.5 3.6 3.5H20M9 12h11" stroke="white" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+      </svg>
+      tavriq
+    </a>
+    <a href="https://tavriq.ru/?r=d#contact">Написать</a>
+  </nav>
   <header class="top">
     <h1>Разбор входящих заявок: n8n + LLM</h1>
     <p class="lead">Кому передать письмо клиента? Сравните решение по ответу модели с тем, что выбрал код после проверки текста.</p>
-    <nav><a href="#priority">Срочные заявки</a><a href="#compare">Четыре письма</a><a href="#examples">Разобрать заявку</a><a href="#retry">Потерять подтверждение</a></nav>
+    <nav aria-label="Разделы демо"><a href="#priority">Срочные заявки</a><a href="#compare">Четыре письма</a><a href="#examples">Разобрать заявку</a><a href="#retry">Потерять подтверждение</a></nav>
   </header>
 
   <section class="card" id="priority" aria-labelledby="priority-title">
@@ -104,7 +113,7 @@
 
   <footer class="foot">
     <p><a href="/webhook/board">Публичная доска заявок</a> · <a href="/form/triage-demo">Форма n8n</a> · <a href="https://github.com/tavriq/demo-n8n" rel="noopener noreferrer">Код на GitHub</a></p>
-    <p class="muted small">Вымышленная компания, демо. Модель — через OpenAI-совместимый шлюз, лимит токенов в день общий на всех посетителей. Автор: tavriq.</p>
+    <p class="muted small">Вымышленная компания, демо. Модель — через OpenAI-совместимый шлюз, лимит токенов в день общий на всех посетителей.</p>
   </footer>
 </main>
 </body>

@@ -310,9 +310,31 @@ details summary { cursor: pointer; color: var(--accent); }
 .foot { margin-top: 24px; }
 .foot p { margin: 0 0 6px; }
 
-/* кто сделал: ссылка на tavriq.ru */
-.by { margin: 0 0 12px; font-size: 0.88rem; color: var(--muted); }
-.by a { color: inherit; }
+.site-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin: 0 0 12px;
+}
+.site-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: .2em;
+}
+.site-links .site-brand {
+  gap: 8px;
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 750;
+  letter-spacing: -.04em;
+  text-decoration: none;
+}
+.site-brand svg { border-radius: 8px; box-shadow: 0 2px #1a27a3; }
+.site-brand:hover { color: var(--accent); }
 
 nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin: -10px 0 12px; }
 nav a { display: flex; align-items: center; min-height: 44px; }
