@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Собирает sandbox/data.json для песочницы на корне демо из того, что уже есть в репо:
+// Собирает sandbox/data.json и примеры в sandbox/index.html для песочницы на корне демо из того, что уже есть в репо:
 //   промпт, JSON-схема и подписи — из src/lib (тот же текст, что уходит в Code-ноды);
 //   пресеты — sandbox/content.json, записанные прогоны — sandbox/recordings.json
 //   (scripts/record_presets.py); эталон — последний evals/results-*-llm-*.json,
 //   только если он посчитан на текущем evals/cases.jsonl.
-//   node scripts/build_sandbox.js          # записать sandbox/data.json
-//   node scripts/build_sandbox.js --check  # упасть, если data.json устарел
+//   node scripts/build_sandbox.js          # обновить данные и первый экран
+//   node scripts/build_sandbox.js --check  # проверить оба файла
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -182,17 +182,19 @@ async function build() {
     presets,
     evals,
   };
-  const text = JSON.stringify(data, null, 1) + '\n';
-  const out = path.join(ROOT, 'sandbox/data.json');
-  if (process.argv.includes('--check')) {
-    if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== text) {
-      console.error('устарел sandbox/data.json — запустите node scripts/build_sandbox.js');
-      process.exit(1);
+  const files = {
+    'sandbox/data.json': JSON.stringify(data, null, 1) + '\n',
+    'sandbox/index.html': require('./sandbox_preview')(read('sandbox/index.html'), data),
+  };
+  for (const [file, text] of Object.entries(files)) {
+    if (process.argv.includes('--check')) {
+      if (!fs.existsSync(path.join(ROOT, file)) || read(file) !== text) {
+        throw Error('Устарел ' + file + ' — запустите node scripts/build_sandbox.js');
+      }
+    } else {
+      fs.writeFileSync(path.join(ROOT, file), text);
+      console.log('Собрано: ' + file);
     }
-  } else {
-    fs.writeFileSync(out, text);
-    console.log('собрано: sandbox/data.json, пресетов с записью ' + presets.filter((p) => p.response).length + ' из '
-      + presets.length + ', эталон: ' + (evals ? evals.file : 'нет прогона на текущих кейсах'));
   }
 }
 build().catch(e => { console.error(e); process.exitCode = 1; });

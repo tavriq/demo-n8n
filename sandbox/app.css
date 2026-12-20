@@ -61,7 +61,13 @@
   font-variant-numeric: tabular-nums;
 }
 .priority-metrics dd span { color: var(--muted); font-weight: 400; }
-#priority details p { margin: 0 0 6px; }
+#priority details p { margin: 0 0 8px; }
+/* При прямом входе видны и числа над методикой, и заголовок раскрытия. */
+#priority-method { scroll-margin-top: 156px; }
+@media (max-width: 560px) {
+  #priority-method { scroll-margin-top: 184px; }
+}
+.priority-modes button:disabled, .step:disabled { cursor: default; }
 #priority .priority-verdict { margin: 10px 0; }
 .manual-priority { display: flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; }
 .manual-priority input { width: 18px; height: 18px; accent-color: var(--accent); }

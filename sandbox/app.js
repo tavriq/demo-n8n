@@ -13,7 +13,7 @@
   let selected = 'model';
   let playId = 0;
   let busy = false;
-  let edited = false;
+  let pristine = true;
 
   function h(tag, attrs, ...children) {
     const node = document.createElement(tag);
@@ -221,6 +221,7 @@
         + (r.mode === 'mock' ? (r.meta.trace.check.budget_fallback ? ' · проверка без модели, 0 токенов' : ' · заглушка без модели') : ' · ' + fmtInt(r.meta.tokens_in + r.meta.tokens_out) + ' токенов · ' + r.meta.model);
     }
     $('json').textContent = JSON.stringify(r, null, 2);
+    $('json').closest('details').hidden = false;
   }
 
   function show(response, label, live, animate) {
@@ -283,6 +284,7 @@
     const text = $('text').value.trim();
     if (!text) { showError('Напишите текст заявки или выберите пример.'); return; }
     if (busy) return;
+    pristine = false;
     current = null;
     renderResult();
     renderDetail();
@@ -349,7 +351,7 @@
   }
 
   function updateChars() {
-    $('chars').textContent = $('text').value.length + ' / 1000';
+    $('chars').textContent = $('text').value.length + ' / ' + $('text').maxLength;
   }
 
   // ---- эталон ----
@@ -398,44 +400,49 @@
     return Array.isArray(v) ? v.map(one).join(' или ') : one(v);
   }
 
-  function renderComparison(c) {
-    const explanations = {
-      'repair-then-rent-out': 'Клиент просит ремонт и предлагает сдать свой компрессор в аренду.',
-      'spam-supplier-offer': 'Производитель предлагает сотрудничество. Такое письмо проверяет менеджер.',
-      'other-hello': 'В письме только приветствие. Нужно уточнить, что случилось.',
-      'mixed-move-install-rental': 'Код нашёл монтаж и аренду. По разметке это один обычный заказ.',
+  // Готовые варианты собраны из тех же записей, что и data.json.
+  // Их переключение не зависит от запроса архива и не заменяет кнопки в фокусе.
+  function switcher(id) {
+    const box = $(id);
+    const initial = box.cloneNode(true);
+    return key => {
+      const source = key === box.dataset.initial ? initial : $(id + '-' + key).content;
+      box.replaceChildren(...source.cloneNode(true).childNodes);
     };
-    function choose(x) {
-      for (const b of $('letters').children) b.setAttribute('aria-pressed', String(b.dataset.case === x.id));
-      $('letter').replaceChildren(
-        h('blockquote', null, x.text),
-        h('div', { class: 'routes' },
-          h('div', null, '05.10 · Ответ модели', h('strong', null, 'Общая очередь'),
-            data.categories[x.category] + ' · ' + data.urgencies[x.urgency], h('br'), 'Флаг проверки выключен'),
-          h('div', null, '02.11 · После правил', h('strong', null, 'Менеджер'), explanations[x.id])),
-        h('details', null, h('summary', null, x.needed ? 'Пропуск исправлен · детали' : 'Лишняя проверка · детали'),
-          h('p', null, 'Уверенность модели ' + String(x.confidence).replace('.', ',') + '. Правила включили флаг ручной проверки.'),
-          h('ul', null, x.reasons.map(reason => h('li', null, reason)))));
+  }
+
+  function bindChoices(buttons, select) {
+    for (const b of buttons) {
+      b.disabled = false;
+      b.addEventListener('click', () => {
+        for (const option of buttons) option.setAttribute('aria-pressed', String(option === b));
+        select(b);
+      });
     }
-    for (const x of c.examples) {
-      const button = h('button', { class: 'chip', 'data-case': x.id }, x.title);
-      button.onclick = () => choose(x);
-      $('letters').append(button);
-    }
-    choose(c.examples[0]);
-    const rows = [
-      ['needed', 'Нужные у менеджера', c.expected.needed],
-      ['extra', 'Лишние у менеджера'],
-      ['total', 'Всего у менеджера'],
-      ['flags', 'Обязательный флаг', c.expected.flags],
-      ['category', 'Категория', c.cases],
-      ['urgency', 'Срочность', c.cases],
-    ];
-    $('scores').replaceChildren(h('table', { class: 'metrics' },
-      h('thead', null, h('tr', null, ['Показатель', '05.10', 'С правилами'].map(t => h('th', { scope: 'col' }, t)))),
-      h('tbody', null, rows.map(([key,title,n]) => h('tr', null, h('th', { scope: 'row' }, title),
-        [c.before,c.after].map(score => h('td', null, score[key] + (n ? '/' + n : ''))))))),
-      h('p', { class: 'small muted' }, 'При нескольких допустимых ответах взяли первый. ', link(c.file, 'Архив ответов'), ' · ', link('src/lib/escalation.js', 'Код правил')));
+  }
+
+  function setupExamples() {
+    const priority = $('priority-demo');
+    const answer = switcher('priority-answer');
+    const letter = switcher('letter');
+    let active = priority.querySelector('[data-id][aria-pressed="true"]').dataset.id;
+    let mode = priority.querySelector('[data-mode][aria-pressed="true"]').dataset.mode;
+    bindChoices(priority.querySelectorAll('button[data-id]'), button => {
+      active = button.dataset.id;
+      priority.querySelector('blockquote').textContent = button.dataset.text;
+      answer(active + '-' + mode);
+    });
+    bindChoices(priority.querySelectorAll('button[data-mode]'), button => {
+      mode = button.dataset.mode;
+      answer(active + '-' + mode);
+    });
+    bindChoices($('letters').children, button => letter(button.dataset.case));
+    // Прямой вход по ссылке из кейса, включая повторный переход с той же страницы.
+    const openMethod = () => {
+      if (location.hash === '#priority-method') $('priority-method').closest('details').open = true;
+    };
+    openMethod();
+    window.addEventListener('hashchange', openMethod);
   }
 
   // Одна синтетическая операция. Сравниваем все поля этого контракта.
@@ -480,19 +487,23 @@
     $('reset').onclick();
   }
 
+  setupExamples();
   setupReceiver();
+  $('text').readOnly = false;
+  for (const id of ['send', 'reset', 'run', 'priority-flag']) $(id).disabled = false;
   renderDetail();
   // ---- старт ----
   for (const b of document.querySelectorAll('.step')) {
+    b.disabled = false;
     b.addEventListener('click', () => { selected = b.dataset.step; renderDetail(); });
   }
   $('run').addEventListener('click', runLive);
   $('priority-flag').addEventListener('change', () => $('text').dispatchEvent(new Event('input')));
   $('text').addEventListener('input', () => {
-    edited = true;
+    pristine = false;
     updateChars();
     hideError();
-    if (!current) return;
+    if (!current && $('result-card').hidden) return;
     pressChip(null);
     current = null;
     ++playId;
@@ -502,78 +513,31 @@
     for (const s of STEPS) setStep(s, null, '');
   });
 
-  function renderPriority(p) {
-    const root = $('priority-demo');
-    if (!p?.items?.length || !p.totals?.after) {
-      root.textContent = 'Примеры приоритета сейчас недоступны.';
-      return;
-    }
-    const letters = h('div', { class: 'presets', role: 'group', 'aria-label': 'Выберите заявку' });
-    const text = h('blockquote');
-    const modes = h('div', { class: 'priority-modes', role: 'group', 'aria-label': 'Условия разбора' });
-    const answer = h('div', { 'aria-live': 'polite', 'aria-atomic': 'true' });
-    const choices = { real: 'Ответ Terra', fault: 'Ошибка приоритета', empty: 'Нет токенов' };
-    let active = p.items[0];
-    let mode = 'fault';
-    function side(name, r) {
-      return h('div', null, h('span', { class: 'muted small' }, name),
-        h('strong', null, !r ? 'Отказ 429' : r.manager ? 'Менеджеру' : 'Общая очередь'),
-        h('span', { class: 'small' }, !r ? 'Заявка не сохранена' :
-          r.high ? 'Высокий приоритет' : r.manager ? 'Ручная проверка' : 'Без срочной отметки'));
-    }
-    function showScenario() {
-      for (const b of letters.children) b.setAttribute('aria-pressed', String(b.dataset.id === active.id));
-      for (const b of modes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
-      text.textContent = active.text;
-      const [a, b] = active[mode];
-      const hint = mode === 'real' ? 'Пересчёт по сохранённому ответу GPT-5.6 Terra. 17 декабря 2026 года.' :
-        mode === 'fault' ? 'Имитируем ошибку. Убираем срочность и флаг проверки из ответа модели.' :
-          'Дневного бюджета на модель не хватает. Вызовов модели и расхода токенов нет.';
-      const reason = {
-        h051: 'Пока склад простаивает, клиенту нужна подмена погрузчика.',
-        h041: 'Клиенту нужна доставка сегодня. Две недели — срок аренды.',
-        u030: 'Из трубы хлещет кипяток. Даже без слова «срочно» видна опасность.',
-        h039: 'Клиент прямо пишет, что срочный выезд не нужен.',
-        u005: 'Клиент уже запустил цех. Оставшуюся работу просит сделать завтра.',
-      }[active.id];
-      const note = mode === 'empty' ? 'В этом режиме все принятые заявки ждут ручной проверки. ' :
-        b.high && !active.urgent ? 'Ложная тревога. Правила сохраняют высокий приоритет модели. ' : '';
-      answer.replaceChildren(h('p', { class: 'priority-note muted small' }, hint),
-        h('div', { class: 'routes' }, side('До доработки', a), side('После доработки', b)),
-        h('p', { class: 'priority-verdict' }, note + reason));
-    }
-    for (const c of p.items) {
-      const b = h('button', { type: 'button', class: 'chip', 'data-id': c.id }, c.label);
-      b.addEventListener('click', () => { active = c; showScenario(); });
-      letters.append(b);
-    }
-    for (const [k, label] of Object.entries(choices)) {
-      const b = h('button', { type: 'button', 'data-mode': k }, label);
-      b.addEventListener('click', () => { mode = k; showScenario(); });
-      modes.append(b);
-    }
-    const { before, after, brokenBefore, brokenAfter } = p.totals;
-    const metric = (title, first, last) => h('div', null, h('dt', null, title),
-      h('dd', null, h('span', null, first, ' → '), last));
-    const metrics = h('dl', { class: 'priority-metrics' },
-      metric('Верный маршрут из ' + after.n, before.correct, after.correct),
-      metric('Лишние проверки', before.extra, after.extra),
-      metric('Пропуски при сбое', brokenBefore.urgentMiss, brokenAfter.urgentMiss));
-    root.replaceChildren(letters, text, modes, answer, metrics,
-      h('details', null, h('summary', null, 'Как считали и где остались ошибки'),
-        h('p', null, 'Первые два показателя рассчитаны по ответам Terra. Модель сама отметила все ' +
-          after.urgent + ' срочных заявок. Высокую метку ошибочно получили ещё ' + after.wrongHigh +
-          '. Менеджеру по делу попали ' + after.hit + ' из ' + after.required + ' нужных обращений.'),
-        h('p', null, 'В третьем показателе мы специально занизили приоритет и сняли флаг проверки у всех ответов. Считали, сколько срочных осталось в общей очереди.'),
-        h('p', null, 'Правила уточняли на этих примерах. Для нового потока результат может отличаться. В демо виден маршрут, уведомления отключены.')));
-    showScenario();
+  // Архив нужен только для записей и деталей. Повреждённую запись нельзя
+  // оставлять в общем состоянии — им пользуется и ручной разбор.
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const nonempty = value => typeof value === 'string' && value.trim().length > 0;
+  const labels = map => record(map) && Object.keys(map).length > 0 && Object.values(map).every(nonempty);
+  function validPreset(p) {
+    if (!record(p) || !nonempty(p.id) || !nonempty(p.title) || !nonempty(p.text)) return false;
+    if (p.response === null) return true; // Пример без записи разрешён.
+    const r = p.response;
+    if (!record(r) || !nonempty(p.recorded_at)) return false;
+    if (r.ok === false) return true;
+    const tr = r.meta?.trace;
+    return r.ok === true && record(r.result) && record(tr?.timings_ms) && record(tr.limits) &&
+      Array.isArray(tr.attempts) && tr.attempts.every(a => record(a) && Array.isArray(a.errors)) &&
+      Array.isArray(tr.check?.warnings) && ['manager', 'queue'].includes(tr.route?.to) && Array.isArray(tr.route.reasons);
   }
-
-  function unavailableComparison() {
-    $('compare-title').textContent = 'Сравнение маршрутов';
-    $('compare').replaceChildren($('compare-title'),
-      h('p', { role: 'status' }, 'Сравнение недоступно в загруженной версии данных.'),
-      h('a', { href: '#retry' }, 'Проверить повтор без сети'));
+  function validArchive(d) {
+    if (!record(d) || !labels(d.categories) || !labels(d.urgencies) || !record(d.limits) ||
+        !['ip_hour', 'source_hour', 'daily_tokens'].every(key => Number.isFinite(d.limits[key])) ||
+        !nonempty(d.prompt) || !record(d.schema) || !Array.isArray(d.presets) ||
+        !d.presets.length || !d.presets.every(validPreset)) return false;
+    const e = d.evals;
+    return e === null || (record(e) && nonempty(e.date_utc) &&
+      ['baseline_category', 'category', 'urgency', 'needs_human', 'pii', 'injection', 'latency_ms'].every(k => record(e[k])) &&
+      Array.isArray(e.misses) && e.misses.every(record));
   }
 
   async function loadData() {
@@ -581,37 +545,34 @@
       const response = await fetch('/s/data.json', { cache: 'no-cache' });
       if (!response.ok) throw Error('HTTP ' + response.status);
       const payload = await response.json();
-      if (!Array.isArray(payload?.presets)) throw Error('Нет записей');
+      if (!validArchive(payload)) throw Error('Неверный формат архива');
       data = payload;
+      renderPresets();
+      renderEvals();
     } catch {
-      renderPriority(null);
-      unavailableComparison();
+      data = null;
+      if (!current) renderResult();
       $('presets').textContent = 'Не удалось загрузить примеры. Доступность живого разбора неизвестна.';
       $('evals').textContent = 'Архив замера недоступен.';
       renderDetail();
       return;
     }
 
-    renderPriority(data.priority);
-    renderPresets();
-    renderEvals();
-    try {
-      if (!data.comparison?.examples?.length) throw Error('Нет сравнения');
-      renderComparison(data.comparison);
-      const urgent = data.presets.find(p => p.id === 'repair-phone');
-      if (urgent) $('urgent').onclick = () => pickPreset(urgent, false);
-    } catch {
-      unavailableComparison();
-    }
+    const urgent = data.presets.find(p => p.id === 'repair-phone');
+    if (urgent) $('urgent').onclick = () => pickPreset(urgent, false);
 
     const first = data.presets.find(p => p.response);
-    if (first && !edited && !$('text').value && !busy && !current) pickPreset(first, false);
-    else renderDetail();
+    // Загрузка лишь дополняет исходный пример. Даже пустое поле после правки
+    // или повторный набор исходного текста остаются решением посетителя.
+    if (first && pristine && !$('priority-flag').checked && $('text').value === first.text) {
+      pickPreset(first, false);
+    } else {
+      updateChars();
+      if (!current) renderResult();
+      renderDetail();
+    }
   }
 
-  loadData().finally(() => {
-    if (!edited && !busy && ['#retry', '#compare', '#examples', '#priority'].includes(location.hash)) {
-      $(location.hash.slice(1)).scrollIntoView();
-    }
-  });
+  // Все точки входа уже в документе. Поздний ответ не прокручивает страницу за посетителя.
+  loadData();
 })();
