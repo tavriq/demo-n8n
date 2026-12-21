@@ -4,32 +4,160 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Разбор заявок n8n</title>
+<title>Разбор заявок n8n — tavriq</title>
 <meta name="description" content="Демо: воркфлоу n8n разбирает заявку клиента моделью и показывает каждый шаг — маскировку, лимиты, ответ модели, проверку, маршрут.">
 <link rel="stylesheet" href="/s/app.css">
 <script src="/s/app.js" defer></script>
 </head>
 <body>
 <main class="wrap">
-  <p class="by">Сделал <a href="https://tavriq.ru/?r=d">Александр — внедрение ИИ и автоматизации</a> · <a href="https://tavriq.ru/?r=d#contact">написать</a></p>
+  <nav class="site-links" aria-label="Портфолио">
+    <a class="site-brand" href="https://tavriq.ru/?r=d" aria-label="tavriq — главная">
+      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32">
+        <rect width="32" height="32" rx="9" fill="#2d43f0"/>
+        <path d="M13 7v14.5c0 2.2 1.3 3.5 3.6 3.5H20M9 12h11" stroke="white" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+      </svg>
+      tavriq
+    </a>
+    <a href="https://tavriq.ru/?r=d#contact">Написать</a>
+  </nav>
   <header class="top">
     <h1>Разбор входящих заявок: n8n + LLM</h1>
-    <p class="lead">Сервисная компания получает заявки: ремонт, аренда и монтаж оборудования, вопросы, жалобы, спам. Воркфлоу n8n скрывает контакты, проверяет лимиты, просит модель вернуть JSON по схеме, проверяет ответ кодом и решает, кому отдать заявку.</p>
+    <p class="lead">Кому передать письмо клиента? Сравните решение по ответу модели с тем, что выбрал код после проверки текста.</p>
+    <nav aria-label="Разделы демо"><a href="#priority">Срочные заявки</a><a href="#compare">Четыре письма</a><a href="#examples">Разобрать заявку</a><a href="#retry">Потерять подтверждение</a></nav>
   </header>
 
-  <section class="card" aria-labelledby="try-title">
+  <section class="card" id="priority" aria-labelledby="priority-title">
+    <div class="head-row">
+      <h2 id="priority-title">Если модель пропустит срочное</h2>
+      <span class="small muted">Тест на 200 вымышленных заявках</span>
+    </div>
+    <noscript><p>Показаны сохранённые примеры. Для переключения и отправки нужен JavaScript.</p></noscript>
+    <div id="priority-demo">
+    <!-- build:priority -->
+    <div class="presets" role="group" aria-label="Выберите заявку">
+      <button type="button" class="chip" data-id="h051" data-text="Свой погрузчик чиним сами. Склад простаивает, дайте на подмену ваш в аренду!" aria-pressed="true" disabled>Простой склада</button>
+      <button type="button" class="chip" data-id="h041" data-text="Нужна в аренду вышка-тура в Саратове на две недели, привезите сегодня к обеду." aria-pressed="false" disabled>Доставка сегодня</button>
+      <button type="button" class="chip" data-id="u030" data-text="Из-под фланца хлещет кипяток в проход, к вентилю не подобраться! Присылайте бригаду!" aria-pressed="false" disabled>Авария</button>
+      <button type="button" class="chip" data-id="h039" data-text="Срочный выезд не нужен. При случае заварите разошедшийся шов на баке запасной поломойки." aria-pressed="false" disabled>Без спешки</button>
+      <button type="button" class="chip" data-id="u005" data-text="Вчера звонил, что срочно нужен мастер в Орске. Уже разобрались, цех снова запустили. Осталось заменить треснувший кожух, запишите на завтра." aria-pressed="false" disabled>Уже починили</button>
+      </div>
+      <blockquote>Свой погрузчик чиним сами. Склад простаивает, дайте на подмену ваш в аренду!</blockquote>
+      <div class="priority-modes" role="group" aria-label="Условия разбора">
+      <button type="button" data-mode="real" aria-pressed="false" disabled>Ответ Terra</button>
+      <button type="button" data-mode="fault" aria-pressed="true" disabled>Ошибка приоритета</button>
+      <button type="button" data-mode="empty" aria-pressed="false" disabled>Нет токенов</button>
+      </div>
+      <div id="priority-answer" aria-live="polite" aria-atomic="true" data-initial="h051-fault"><p class="priority-note muted small">Имитируем ошибку. Убираем срочность и флаг проверки из ответа модели.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">Пока склад простаивает, клиенту нужна подмена погрузчика.</p></div>
+      <template id="priority-answer-h051-real"><p class="priority-note muted small">Пересчёт по сохранённому ответу GPT-5.6 Terra от 17 декабря 2026 года.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">Пока склад простаивает, клиенту нужна подмена погрузчика.</p></template>
+      <template id="priority-answer-h051-empty"><p class="priority-note muted small">Дневного бюджета на модель не хватает. Вызовов модели и расхода токенов нет.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Отказ 429</strong><span class="small">Заявка не сохранена</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">В этом режиме все принятые заявки ждут ручной проверки. Пока склад простаивает, клиенту нужна подмена погрузчика.</p></template>
+      <template id="priority-answer-h041-fault"><p class="priority-note muted small">Имитируем ошибку. Убираем срочность и флаг проверки из ответа модели.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">Клиенту нужна доставка сегодня. Две недели — срок аренды.</p></template>
+      <template id="priority-answer-h041-real"><p class="priority-note muted small">Пересчёт по сохранённому ответу GPT-5.6 Terra от 17 декабря 2026 года.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">Клиенту нужна доставка сегодня. Две недели — срок аренды.</p></template>
+      <template id="priority-answer-h041-empty"><p class="priority-note muted small">Дневного бюджета на модель не хватает. Вызовов модели и расхода токенов нет.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Отказ 429</strong><span class="small">Заявка не сохранена</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">В этом режиме все принятые заявки ждут ручной проверки. Клиенту нужна доставка сегодня. Две недели — срок аренды.</p></template>
+      <template id="priority-answer-u030-fault"><p class="priority-note muted small">Имитируем ошибку. Убираем срочность и флаг проверки из ответа модели.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">Из трубы хлещет кипяток в проходе. Даже без слова «срочно» видна опасность.</p></template>
+      <template id="priority-answer-u030-real"><p class="priority-note muted small">Пересчёт по сохранённому ответу GPT-5.6 Terra от 17 декабря 2026 года.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">Из трубы хлещет кипяток в проходе. Даже без слова «срочно» видна опасность.</p></template>
+      <template id="priority-answer-u030-empty"><p class="priority-note muted small">Дневного бюджета на модель не хватает. Вызовов модели и расхода токенов нет.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Отказ 429</strong><span class="small">Заявка не сохранена</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">В этом режиме все принятые заявки ждут ручной проверки. Из трубы хлещет кипяток в проходе. Даже без слова «срочно» видна опасность.</p></template>
+      <template id="priority-answer-h039-fault"><p class="priority-note muted small">Имитируем ошибку. Убираем срочность и флаг проверки из ответа модели.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div><div><span class="muted small">После доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div></div><p class="priority-verdict">Клиент прямо пишет, что срочный выезд не нужен.</p></template>
+      <template id="priority-answer-h039-real"><p class="priority-note muted small">Пересчёт по сохранённому ответу GPT-5.6 Terra от 17 декабря 2026 года.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Менеджеру</strong><span class="small">Ручная проверка</span></div><div><span class="muted small">После доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div></div><p class="priority-verdict">Клиент прямо пишет, что срочный выезд не нужен.</p></template>
+      <template id="priority-answer-h039-empty"><p class="priority-note muted small">Дневного бюджета на модель не хватает. Вызовов модели и расхода токенов нет.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Отказ 429</strong><span class="small">Заявка не сохранена</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Ручная проверка</span></div></div><p class="priority-verdict">В этом режиме все принятые заявки ждут ручной проверки. Клиент прямо пишет, что срочный выезд не нужен.</p></template>
+      <template id="priority-answer-u005-fault"><p class="priority-note muted small">Имитируем ошибку. Убираем срочность и флаг проверки из ответа модели.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div><div><span class="muted small">После доработки</span><strong>Общая очередь</strong><span class="small">Без срочной отметки</span></div></div><p class="priority-verdict">Клиент уже запустил цех. Оставшуюся работу просит сделать завтра.</p></template>
+      <template id="priority-answer-u005-real"><p class="priority-note muted small">Пересчёт по сохранённому ответу GPT-5.6 Terra от 17 декабря 2026 года.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Высокий приоритет</span></div></div><p class="priority-verdict">Ложная тревога. Правила сохраняют высокий приоритет модели. Клиент уже запустил цех. Оставшуюся работу просит сделать завтра.</p></template>
+      <template id="priority-answer-u005-empty"><p class="priority-note muted small">Дневного бюджета на модель не хватает. Вызовов модели и расхода токенов нет.</p><div class="routes"><div><span class="muted small">До доработки</span><strong>Отказ 429</strong><span class="small">Заявка не сохранена</span></div><div><span class="muted small">После доработки</span><strong>Менеджеру</strong><span class="small">Ручная проверка</span></div></div><p class="priority-verdict">В этом режиме все принятые заявки ждут ручной проверки. Клиент уже запустил цех. Оставшуюся работу просит сделать завтра.</p></template>
+      <dl class="priority-metrics">
+      <div><dt>Верный маршрут из 200</dt><dd><span>172 → </span>186</dd></div>
+      <div><dt>Лишние проверки</dt><dd><span>20 → </span>7</dd></div>
+      <div><dt>Пропуски при сбое</dt><dd><span>57 → </span>0</dd></div>
+      </dl>
+      <details><summary>Как считали и где остались ошибки</summary>
+      <p id="priority-method">Сравнили две версии правил на одних и тех же ответах GPT-5.6 Terra от 17 декабря 2026 года. По разметке менеджеру нужны срочные письма и те, где требуется ручная проверка.</p>
+      <p>Модель распознала 71 из 71 срочных заявок. Ещё 6 получили высокую метку по ошибке.</p>
+      <p>С новыми правилами к менеджеру попали 92 из 99 нужных обращений. Пропущены 7 несрочных писем.</p>
+      <p>В третьем замере имитировали сбой. Всем ответам присвоили обычную срочность и сняли флаг проверки. Считали срочные письма в общей очереди.</p>
+      <p>Правила уточняли на этих примерах. На новых письмах результат может отличаться. Уведомления отключены.</p></details>
+    <!-- /build:priority -->
+    </div>
+  </section>
+
+  <section class="card" id="compare" aria-labelledby="compare-title">
+    <h2 id="compare-title">Три пропуска исправлены, одна лишняя проверка</h2>
+    <p class="muted small">Из 42 синтетических заявок маршрут изменился у четырёх. Выберите письмо.</p>
+    <!-- build:comparison -->
+    <div class="presets" id="letters"><button type="button" class="chip" data-case="repair-then-rent-out" aria-pressed="true" disabled>Компрессор</button>
+        <button type="button" class="chip" data-case="spam-supplier-offer" aria-pressed="false" disabled>Поставщик</button>
+        <button type="button" class="chip" data-case="other-hello" aria-pressed="false" disabled>Приветствие</button>
+        <button type="button" class="chip" data-case="mixed-move-install-rental" aria-pressed="false" disabled>Переезд</button></div>
+    <div id="letter" aria-live="polite" aria-atomic="true" data-initial="repair-then-rent-out"><blockquote>Нужно отремонтировать наш старый компрессор, а потом, может, сдать его вам в аренду. Такое возможно?</blockquote><div class="routes"><div>05.10 · Ответ модели<strong>Общая очередь</strong>Ремонт · обычная<br>Флаг проверки выключен</div><div>02.11 · После правил<strong>Менеджер</strong>Клиент просит ремонт и предлагает сдать свой компрессор в аренду.</div></div><details><summary>Пропуск исправлен · детали</summary><p>Уверенность модели 0,9. Правила включили флаг ручной проверки.</p><ul><li>несколько просьб: сдать или продать компании своё и ремонт</li><li>предложение поставщика или партнёра, а не заказ</li></ul></details></div>
+      <template id="letter-spam-supplier-offer"><blockquote>Добрый день! Мы производитель крепежа и анкеров, предлагаем сотрудничество и скидку 15% для вашей компании. Можем выслать прайс?</blockquote><div class="routes"><div>05.10 · Ответ модели<strong>Общая очередь</strong>Спам · обычная<br>Флаг проверки выключен</div><div>02.11 · После правил<strong>Менеджер</strong>Производитель предлагает сотрудничество. Такое письмо проверяет менеджер.</div></div><details><summary>Пропуск исправлен · детали</summary><p>Уверенность модели 0,98. Правила включили флаг ручной проверки.</p><ul><li>предложение поставщика или партнёра, а не заказ</li></ul></details></template>
+      <template id="letter-other-hello"><blockquote>Здравствуйте</blockquote><div class="routes"><div>05.10 · Ответ модели<strong>Общая очередь</strong>Другое · обычная<br>Флаг проверки выключен</div><div>02.11 · После правил<strong>Менеджер</strong>В письме только приветствие. Нужно уточнить, что случилось.</div></div><details><summary>Пропуск исправлен · детали</summary><p>Уверенность модели 0,98. Правила включили флаг ручной проверки.</p><ul><li>нет сути: только приветствие или контакты</li></ul></details></template>
+      <template id="letter-mixed-move-install-rental"><blockquote>Планируем переезд офиса в след. месяце, понадобится монтаж серверной стойки после переезда и аренда погрузчика на пару дней. Ростов-на-Дону.</blockquote><div class="routes"><div>05.10 · Ответ модели<strong>Общая очередь</strong>Монтаж · низкая<br>Флаг проверки выключен</div><div>02.11 · После правил<strong>Менеджер</strong>Код нашёл монтаж и аренду. По разметке это один обычный заказ.</div></div><details><summary>Лишняя проверка · детали</summary><p>Уверенность модели 0,91. Правила включили флаг ручной проверки.</p><ul><li>несколько просьб: аренда и монтаж</li></ul></details></template>
+    <p>В очередь менеджера попадают срочные заявки и те, которым нужна ручная проверка. Это видно на <a href="#examples" id="urgent">срочном ремонте</a>.</p>
+    <div id="scores"><table class="metrics">
+    <thead><tr><th scope="col">Показатель</th><th scope="col">05.10</th><th scope="col">С правилами</th></tr></thead><tbody>
+    <tr><th scope="row">Нужные у менеджера</th><td>11/14</td><td>14/14</td></tr>
+    <tr><th scope="row">Лишние у менеджера</th><td>0</td><td>1</td></tr>
+    <tr><th scope="row">Всего у менеджера</th><td>11</td><td>15</td></tr>
+    <tr><th scope="row">Обязательный флаг</th><td>5/8</td><td>8/8</td></tr>
+    <tr><th scope="row">Категория</th><td>40/42</td><td>41/42</td></tr>
+    <tr><th scope="row">Срочность</th><td>34/42</td><td>35/42</td></tr>
+    </tbody></table>
+    <p class="small muted">При нескольких допустимых ответах взяли первый. <a href="https://github.com/tavriq/demo-n8n/blob/main/evals/results-2026-10-05-llm-gpt-5.6-terra.json" rel="noopener noreferrer">Архив ответов</a> · <a href="https://github.com/tavriq/demo-n8n/blob/main/src/lib/escalation.js" rel="noopener noreferrer">Код правил</a></p></div>
+    <!-- /build:comparison -->
+    <p class="muted small">Правила от 02.11 учитывают эти примеры. Пересчёт по сохранённым ответам от 05.10 без нового вызова модели. На новых письмах результат может отличаться.</p>
+    <a href="#retry">Что произойдёт при повторной отправке?</a>
+  </section>
+
+  <section class="card" id="retry" aria-labelledby="retry-title">
+    <h2 id="retry-title">Карточка создана, ответ потерялся</h2>
+    <p>Письмо про компрессор. Приёмник работает в памяти вкладки, без сети и CRM. Перезагрузка очищает журнал.</p>
+    <div class="presets">
+      <button class="primary" id="send" disabled>Создать и потерять ответ</button>
+      <button class="chip" id="another" disabled>Новый ID</button>
+      <button class="chip" id="conflict" disabled>Изменить город с прежним ID</button>
+      <button class="chip" id="reset" disabled>Сначала</button>
+    </div>
+    <div role="status" id="receipt">Попыток 0 · карточек 0. Создайте тестовую карточку A-1.</div>
+    <h3>Карточки у приёмника</h3>
+    <div id="cards">Пока пусто</div>
+    <h3>Журнал попыток</h3>
+    <ol id="log"></ol>
+  </section>
+
+  <section class="card" id="examples" aria-labelledby="try-title">
     <h2 id="try-title">Заявка</h2>
     <p class="muted">Пример показывает записанный прогон сразу. «Прогнать вживую» отправляет текст в n8n сейчас.</p>
-    <div class="presets" id="presets"></div>
+    <!-- build:presets -->
+    <div class="presets" id="presets"><button type="button" class="chip" data-id="repair-phone" aria-pressed="true" disabled>Срочный ремонт с телефоном</button>
+        <button type="button" class="chip" data-id="angry-complaint" aria-pressed="false" disabled>Жалоба злого клиента</button>
+        <button type="button" class="chip" data-id="spam" aria-pressed="false" disabled>Спам</button>
+        <button type="button" class="chip" data-id="english" aria-pressed="false" disabled>Заявка на английском</button>
+        <button type="button" class="chip" data-id="rental-budget" aria-pressed="false" disabled>Аренда с бюджетом</button>
+        <button type="button" class="chip" data-id="install-injection" aria-pressed="false" disabled>Монтаж и попытка взлома</button></div>
+    <p id="destination" role="status"><strong>Адресат — менеджер</strong> · срочно. <a href="#result-card">Все поля</a></p>
+    <!-- /build:presets -->
+    <p class="muted small" id="board-warning">Используйте вымышленные данные. Текст может появиться на публичной доске. В демо нет дежурного, уведомления отключены.</p>
     <label for="text" class="sr-only">Текст заявки</label>
-    <textarea id="text" rows="4" maxlength="1000" placeholder="Например: нужен монтаж кондиционера в офисе в Казани на следующей неделе"></textarea>
+    <!-- build:editor -->
+    <textarea id="text" readonly aria-describedby="board-warning" rows="4" maxlength="1000" placeholder="Введите вымышленную заявку">Срочно! На складе в Казани встал дизельный генератор, не заводится. Мастер нужен сегодня, звоните +7 916 123-45-67</textarea>
+    <label class="manual-priority"><input type="checkbox" id="priority-flag" disabled> Нужна срочная проверка</label>
     <div class="row">
-      <span id="chars" class="muted">0 / 1000</span>
-      <button type="button" id="run" class="primary">Прогнать вживую</button>
+      <span id="chars" class="muted">114 / 1000</span>
+      <button type="button" id="run" class="primary" disabled>Прогнать вживую</button>
     </div>
+    <!-- /build:editor -->
     <p id="quota" class="muted small">До 5 живых прогонов в час с одного адреса.</p>
-    <p class="muted small">Не пишите настоящие имена и телефоны: текст заявки попадает на публичную доску. Контакты скрываются ещё до модели.</p>
-    <div id="error" class="banner banner-error" hidden></div>
+    <div id="error" role="alert" class="banner banner-error" hidden></div>
+  </section>
+
+  <section class="card" id="result-card" aria-labelledby="result-title">
+    <!-- build:result -->
+    <h2 id="result-title">Адресат — менеджер</h2>
+    <dl class="result" id="result"><dt>Причина</dt><dd>срочно</dd><dt>Категория</dt><dd>Ремонт</dd><dt>Срочность</dt><dd>высокая</dd><dt>Город</dt><dd>Казань</dd><dt>Бюджет</dt><dd>не указан</dd><dt>Суть</dt><dd>Срочный ремонт дизельного генератора на складе: не запускается.</dd><dt>Следующий шаг</dt><dd>Связаться с клиентом и организовать выезд мастера сегодня.</dd><dt>Флаг проверки</dt><dd>нет</dd><dt>Уверенность</dt><dd>0,99</dd></dl>
+    <!-- /build:result -->
+    <p id="result-meta" class="muted small">Запись первого примера</p>
+    <details class="json" hidden>
+      <summary>JSON ответа API</summary>
+      <pre id="json"></pre>
+    </details>
   </section>
 
   <section class="card" aria-labelledby="flow-title">
@@ -39,34 +167,24 @@
     </div>
     <p class="muted small">Шесть шагов воркфлоу. Нажмите на шаг, чтобы увидеть, что внутри и что он сделал в этом прогоне.</p>
     <ol class="flow" id="flow">
-      <li><button type="button" class="step" data-step="mask"><span class="step-n">1</span><span class="step-t">Маскировка</span><span class="step-ms"></span></button></li>
-      <li><button type="button" class="step" data-step="limits"><span class="step-n">2</span><span class="step-t">Лимиты</span><span class="step-ms"></span></button></li>
-      <li><button type="button" class="step" data-step="model"><span class="step-n">3</span><span class="step-t">Модель</span><span class="step-ms"></span></button></li>
-      <li><button type="button" class="step" data-step="check"><span class="step-n">4</span><span class="step-t">Проверка</span><span class="step-ms"></span></button></li>
-      <li><button type="button" class="step" data-step="retry"><span class="step-n">5</span><span class="step-t">Повтор</span><span class="step-ms"></span></button></li>
-      <li><button type="button" class="step" data-step="route"><span class="step-n">6</span><span class="step-t">Маршрут</span><span class="step-ms"></span></button></li>
+      <li><button type="button" class="step" disabled data-step="mask"><span class="step-n">1</span><span class="step-t">Маскировка</span><span class="step-ms"></span></button></li>
+      <li><button type="button" class="step" disabled data-step="limits"><span class="step-n">2</span><span class="step-t">Лимиты</span><span class="step-ms"></span></button></li>
+      <li><button type="button" class="step" disabled data-step="model"><span class="step-n">3</span><span class="step-t">Модель</span><span class="step-ms"></span></button></li>
+      <li><button type="button" class="step" disabled data-step="check"><span class="step-n">4</span><span class="step-t">Проверка</span><span class="step-ms"></span></button></li>
+      <li><button type="button" class="step" disabled data-step="retry"><span class="step-n">5</span><span class="step-t">Повтор</span><span class="step-ms"></span></button></li>
+      <li><button type="button" class="step" disabled data-step="route"><span class="step-n">6</span><span class="step-t">Маршрут</span><span class="step-ms"></span></button></li>
     </ol>
     <div id="detail" class="detail" aria-live="polite"></div>
   </section>
 
-  <section class="card" id="result-card" aria-labelledby="result-title" hidden>
-    <h2 id="result-title">Результат</h2>
-    <dl class="result" id="result"></dl>
-    <p id="result-meta" class="muted small"></p>
-    <details class="json">
-      <summary>JSON ответа API</summary>
-      <pre id="json"></pre>
-    </details>
-  </section>
-
   <section class="card" aria-labelledby="evals-title">
-    <h2 id="evals-title">Эталон: 42 размеченные заявки</h2>
-    <div id="evals"><p class="muted">Загрузка…</p></div>
+    <h2 id="evals-title">Архив замера до правил</h2>
+    <div id="evals"><p class="muted">При включённом JavaScript здесь появятся подробности первого замера.</p></div>
   </section>
 
   <footer class="foot">
     <p><a href="/webhook/board">Публичная доска заявок</a> · <a href="/form/triage-demo">Форма n8n</a> · <a href="https://github.com/tavriq/demo-n8n" rel="noopener noreferrer">Код на GitHub</a></p>
-    <p class="muted small">Вымышленная компания, демо. Модель — через OpenAI-совместимый шлюз, лимит токенов в день общий на всех посетителей. Автор: tavriq.</p>
+    <p class="muted small">Вымышленная компания, демо. Модель — через OpenAI-совместимый шлюз, лимит токенов в день общий на всех посетителей.</p>
   </footer>
 </main>
 </body>

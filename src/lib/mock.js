@@ -84,7 +84,7 @@ function mockTriage(text) {
   }
   let urgency = 'normal';
   if (/(не срочно|несрочно|когда будет время|в течение месяца|на следующей неделе|в следующем месяце|планируем|заранее)/i.test(t)) urgency = 'low';
-  else if (/(срочн|немедленно|сегодня|прямо сейчас|авари|как можно скорее|горит|затопи|простаива|в течение часа)/i.test(t)) urgency = 'high';
+  if (prioritySignal(t, best)) urgency = 'high';
 
   let city = null;
   for (const [name, re] of MOCK_CITIES) { if (re.test(t)) { city = name; break; } }

@@ -63,7 +63,10 @@ for (const r of rules.reasons) humanReasons.push(r.text);
 if (piiInOutput) humanReasons.push('контакт в ответе модели');
 if (row.needs_human && !humanReasons.length) humanReasons.push('нужен человек');
 const reasons = row.needs_human ? humanReasons.slice() : [];
-if (row.urgency === 'high') reasons.push('срочно');
+if (row.urgency === 'high') {
+  const fix = rules.fixes.find((f) => /^priority_(hazard|halt|explicit|deadline)$/.test(f.code));
+  reasons.push(fix ? fix.text : 'срочно');
+}
 const toManager = row.needs_human === true || row.urgency === 'high';
 
 const trace = {
@@ -72,13 +75,14 @@ const trace = {
   check: {
     ok: row.mode !== 'llm_fallback',
     fallback: row.mode === 'llm_fallback',
+    ...(guard.budget_review ? { budget_fallback: true } : {}),
     warnings: checkWarnings,
   },
   route: {
     to: toManager ? 'manager' : 'queue',
     reasons,
     // те же поводы кодами: complaint, no_substance, no_request, multiple_requests,
-    // partner_offer, contradiction, model_flag; поправки полей: category_docs, urgency_term
+    // partner_offer, contradiction, model_flag; поправки полей: category_docs, urgency_term, priority_*
     checks: rules.reasons.map((r) => r.code),
     fixes: rules.fixes.map((f) => f.code),
     telegram: 'в демо выключен',
@@ -96,7 +100,8 @@ const lines = [
   'Бюджет: ' + (row.budget_rub != null ? row.budget_rub + ' ₽' : 'не указан'),
   'Суть: ' + row.summary,
   'Следующий шаг: ' + row.next_step,
-  'Нужен человек: ' + (row.needs_human ? 'да — ' + humanReasons.join(', ') : 'нет'),
+  'Нужен человек: ' + (toManager ? 'да — ' + reasons.join(', ') : 'нет'),
+  'Это демо. Уведомления отключены.',
   'Режим: ' + row.mode + (row.mode === 'mock' ? ' (заглушка без LLM)' : ''),
 ];
 if (row.mode !== 'mock') {
@@ -104,7 +109,7 @@ if (row.mode !== 'mock') {
     + (rub !== null ? ' (≈ ' + formatRub(rub) + ')' : ''));
 }
 if (row.pii_masked > 0) lines.push('Контакты в тексте замаскированы: ' + row.pii_masked);
-lines.push('', 'Заявка появится на публичной доске.');
+lines.push('', 'На публичной доске видны последние 20 заявок.');
 return [{
   json: {
     source: row.source,
@@ -127,7 +132,7 @@ return [{
         trace,
       },
     },
-    form_title: 'Заявка разобрана',
+    form_title: row.mode === 'llm_fallback' || guard.budget_review ? 'Нужна ручная проверка' : 'Заявка разобрана',
     form_message: escapeHtml(lines.join('\n')),
   },
 }];

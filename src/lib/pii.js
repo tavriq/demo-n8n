@@ -70,20 +70,28 @@ function piiMaskRun(run, label) {
 }
 
 function maskPII(input) {
-  let text = String(input == null ? '' : input);
+  let text = String(input == null ? '' : input).replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, '');
   const found = { link: 0, email: 0, card: 0, doc: 0, phone: 0, handle: 0 };
   const put = (kind) => { found[kind]++; return PII_LABEL[kind]; };
+
+  // Стык предложений без пробела («…ru.Срочно!»). Маскируем ВЕСЬ адрес,
+  // сохраняя из него только точное слово-сигнал перед восклицательным знаком.
+  const contact = (kind) => (match, pos, str) => {
+    const tail = /[.!?](срочно|немедленно|авария)(!*)$/iu.exec(match);
+    const signal = tail && (tail[2] || /^[!\s]/u.test(str.slice(pos + match.length)));
+    return put(kind) + (signal ? '. ' + tail[1] + tail[2] : '');
+  };
 
   // ссылки на профили целиком: в них бывают телефоны (wa.me/7999...) и ники
   text = text.replace(
     /(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me|telegram\.dog|vk\.com|vk\.ru|m\.vk\.com|wa\.me|api\.whatsapp\.com|instagram\.com|ok\.ru|facebook\.com|fb\.com)\/[^\s,;)\]]+/giu,
-    () => put('link')
+    contact('link')
   );
 
   // email: латиница и кириллица, IDN-домены
   text = text.replace(
     /[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)*\.\p{L}{2,}/gu,
-    () => put('email')
+    contact('email')
   );
   // email без домена верхнего уровня: «ivan@gmail»
   text = text.replace(/(?<![\p{L}\p{N}._%+\-])[\p{L}\p{N}._%+\-]{2,}@[\p{L}\p{N}\-]{2,}(?![\p{L}\p{N}.@])/gu, () => put('email'));
@@ -118,6 +126,9 @@ function maskPII(input) {
     /(?<![\d+])(?:\+7|8|7)[ \-]?\(?\d{3}\)?[ \-]?\d{3}[ \-]?\d{2}[ \-]?\d{2}(?!\d)/g,
     // мобильный РФ без префикса: 9XX XXX XX XX
     /(?<![\d+])9\d{2}[ \-]?\d{3}[ \-]?\d{2}[ \-]?\d{2}(?!\d)/g,
+    // Длинная непрерывная последовательность может быть международным номером,
+    // в том числе в числовом поле ответа модели без плюса.
+    /(?<![\d+])\d{11,15}(?!\d)/g,
     // международный с плюсом
     /(?<![\d+])\+\d{1,3}[ \-]?\(?\d{1,4}\)?(?:[ \-]?\d{2,4}){2,4}(?!\d)/g,
   ];

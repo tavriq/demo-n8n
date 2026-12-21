@@ -1,0 +1,16 @@
+{
+  "model": "openai/gpt-5.6-terra",
+  "base": "f1e2550fee63d6f507e8abc4911ef7f9936bb3c32075bedbf6789ce4446f2797",
+  "candidate": "a80c21e487543a6593fb56b48d0112f1d8ed7d65e120ca99e6f640c0c5376df7",
+  "blind": "212ac614df64872251963f2dabc04d5902916a25b3e6cbb1eb87048269b55a59",
+  "main": "ebcdc8a3f6d7d7d02f2ea20e596f9436b213e1b5fb57e19356b2ff71b25ac019",
+  "time": "617c40a92d227e9d1b2821ddca6bb588effdb3a1925d2364f7bf44b2be63bd11",
+  "answers": "02e3a6478ef470e3e405ac1448ab956157227fab5e1363e7e5485c2445fc517b",
+  "collectedFrom": "2026-12-17T13:37:06.701Z",
+  "ruleFreeze": "2026-12-17T13:52:01.749Z",
+  "blindFrom": "2026-12-17T13:52:06.212Z",
+  "collectedTo": "2026-12-17T13:55:19.504Z",
+  "requests": 201,
+  "input": 142113,
+  "output": 16913
+}

@@ -27,6 +27,10 @@ const envPrice = (name) => {
 const headers = {};
 for (const [k, v] of Object.entries(inJson.headers || {})) headers[String(k).toLowerCase()] = v;
 
+// Отдельный выбор клиента повышает приоритет. Не доверяем строке "false".
+const markedUrgent = fromForm
+  ? Array.isArray(inJson.urgent) && inJson.urgent.includes('Нужна срочная проверка')
+  : !!inJson.body && inJson.body.urgent === true;
 let raw;
 let inputError = null;
 if (fromForm) {
@@ -86,6 +90,7 @@ const reserveTokens = 2 * (900 + masked.text.length + maxTokens);
 const ctx = {
   source: isEval ? 'eval' : (fromForm ? 'form' : 'api'),
   input_error: inputError,
+  marked_urgent: markedUrgent,
   text_len: trimmed.length,
   text_masked: inputError ? '' : masked.text,
   pii_masked: masked.total,

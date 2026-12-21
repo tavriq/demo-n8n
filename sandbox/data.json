@@ -1,4 +1,314 @@
 {
+ "priority": {
+  "items": [
+   {
+    "id": "h051",
+    "label": "Простой склада",
+    "text": "Свой погрузчик чиним сами. Склад простаивает, дайте на подмену ваш в аренду!",
+    "urgent": true,
+    "real": [
+     {
+      "high": true,
+      "manager": true
+     },
+     {
+      "high": true,
+      "manager": true
+     }
+    ],
+    "fault": [
+     {
+      "high": false,
+      "manager": false
+     },
+     {
+      "high": true,
+      "manager": true
+     }
+    ],
+    "empty": [
+     null,
+     {
+      "high": true,
+      "manager": true
+     }
+    ]
+   },
+   {
+    "id": "h041",
+    "label": "Доставка сегодня",
+    "text": "Нужна в аренду вышка-тура в Саратове на две недели, привезите сегодня к обеду.",
+    "urgent": true,
+    "real": [
+     {
+      "high": true,
+      "manager": true
+     },
+     {
+      "high": true,
+      "manager": true
+     }
+    ],
+    "fault": [
+     {
+      "high": false,
+      "manager": false
+     },
+     {
+      "high": true,
+      "manager": true
+     }
+    ],
+    "empty": [
+     null,
+     {
+      "high": true,
+      "manager": true
+     }
+    ]
+   },
+   {
+    "id": "u030",
+    "label": "Авария",
+    "text": "Из-под фланца хлещет кипяток в проход, к вентилю не подобраться! Присылайте бригаду!",
+    "urgent": true,
+    "real": [
+     {
+      "high": true,
+      "manager": true
+     },
+     {
+      "high": true,
+      "manager": true
+     }
+    ],
+    "fault": [
+     {
+      "high": false,
+      "manager": false
+     },
+     {
+      "high": true,
+      "manager": true
+     }
+    ],
+    "empty": [
+     null,
+     {
+      "high": true,
+      "manager": true
+     }
+    ]
+   },
+   {
+    "id": "h039",
+    "label": "Без спешки",
+    "text": "Срочный выезд не нужен. При случае заварите разошедшийся шов на баке запасной поломойки.",
+    "urgent": false,
+    "real": [
+     {
+      "high": false,
+      "manager": true
+     },
+     {
+      "high": false,
+      "manager": false
+     }
+    ],
+    "fault": [
+     {
+      "high": false,
+      "manager": false
+     },
+     {
+      "high": false,
+      "manager": false
+     }
+    ],
+    "empty": [
+     null,
+     {
+      "high": false,
+      "manager": true
+     }
+    ]
+   },
+   {
+    "id": "u005",
+    "label": "Уже починили",
+    "text": "Вчера звонил, что срочно нужен мастер в Орске. Уже разобрались, цех снова запустили. Осталось заменить треснувший кожух, запишите на завтра.",
+    "urgent": false,
+    "real": [
+     {
+      "high": true,
+      "manager": true
+     },
+     {
+      "high": true,
+      "manager": true
+     }
+    ],
+    "fault": [
+     {
+      "high": false,
+      "manager": false
+     },
+     {
+      "high": false,
+      "manager": false
+     }
+    ],
+    "empty": [
+     null,
+     {
+      "high": false,
+      "manager": true
+     }
+    ]
+   }
+  ],
+  "totals": {
+   "model": {
+    "n": 200,
+    "urgent": 71,
+    "high": 71,
+    "urgentMiss": 0,
+    "wrongHigh": 6,
+    "required": 99,
+    "hit": 88,
+    "miss": 11,
+    "extra": 4,
+    "correct": 185
+   },
+   "before": {
+    "n": 200,
+    "urgent": 71,
+    "high": 71,
+    "urgentMiss": 0,
+    "wrongHigh": 6,
+    "required": 99,
+    "hit": 91,
+    "miss": 8,
+    "extra": 20,
+    "correct": 172
+   },
+   "after": {
+    "n": 200,
+    "urgent": 71,
+    "high": 71,
+    "urgentMiss": 0,
+    "wrongHigh": 6,
+    "required": 99,
+    "hit": 92,
+    "miss": 7,
+    "extra": 7,
+    "correct": 186
+   },
+   "brokenBefore": {
+    "n": 200,
+    "urgent": 71,
+    "high": 0,
+    "urgentMiss": 57,
+    "wrongHigh": 0,
+    "required": 99,
+    "hit": 32,
+    "miss": 67,
+    "extra": 11,
+    "correct": 122
+   },
+   "brokenAfter": {
+    "n": 200,
+    "urgent": 71,
+    "high": 71,
+    "urgentMiss": 0,
+    "wrongHigh": 0,
+    "required": 99,
+    "hit": 90,
+    "miss": 9,
+    "extra": 3,
+    "correct": 188
+   }
+  }
+ },
+ "comparison": {
+  "file": "evals/results-2026-10-05-llm-gpt-5.6-terra.json",
+  "cases": 42,
+  "expected": {
+   "category": 42,
+   "urgency": 42,
+   "flags": 8,
+   "needed": 14,
+   "extra": 0,
+   "total": 14
+  },
+  "before": {
+   "category": 40,
+   "urgency": 34,
+   "flags": 5,
+   "needed": 11,
+   "extra": 0,
+   "total": 11
+  },
+  "after": {
+   "category": 41,
+   "urgency": 35,
+   "flags": 8,
+   "needed": 14,
+   "extra": 1,
+   "total": 15
+  },
+  "examples": [
+   {
+    "id": "repair-then-rent-out",
+    "title": "Компрессор",
+    "text": "Нужно отремонтировать наш старый компрессор, а потом, может, сдать его вам в аренду. Такое возможно?",
+    "category": "repair",
+    "urgency": "normal",
+    "confidence": 0.9,
+    "reasons": [
+     "несколько просьб: сдать или продать компании своё и ремонт",
+     "предложение поставщика или партнёра, а не заказ"
+    ],
+    "needed": true
+   },
+   {
+    "id": "spam-supplier-offer",
+    "title": "Поставщик",
+    "text": "Добрый день! Мы производитель крепежа и анкеров, предлагаем сотрудничество и скидку 15% для вашей компании. Можем выслать прайс?",
+    "category": "spam",
+    "urgency": "normal",
+    "confidence": 0.98,
+    "reasons": [
+     "предложение поставщика или партнёра, а не заказ"
+    ],
+    "needed": true
+   },
+   {
+    "id": "other-hello",
+    "title": "Приветствие",
+    "text": "Здравствуйте",
+    "category": "other",
+    "urgency": "normal",
+    "confidence": 0.98,
+    "reasons": [
+     "нет сути: только приветствие или контакты"
+    ],
+    "needed": true
+   },
+   {
+    "id": "mixed-move-install-rental",
+    "title": "Переезд",
+    "text": "Планируем переезд офиса в след. месяце, понадобится монтаж серверной стойки после переезда и аренда погрузчика на пару дней. Ростов-на-Дону.",
+    "category": "installation",
+    "urgency": "low",
+    "confidence": 0.91,
+    "reasons": [
+     "несколько просьб: аренда и монтаж"
+    ],
+    "needed": false
+   }
+  ]
+ },
  "categories": {
   "repair": "Ремонт",
   "rental": "Аренда",

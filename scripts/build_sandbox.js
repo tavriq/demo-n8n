@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Собирает sandbox/data.json для песочницы на корне демо из того, что уже есть в репо:
+// Собирает sandbox/data.json и примеры в sandbox/index.html для песочницы на корне демо из того, что уже есть в репо:
 //   промпт, JSON-схема и подписи — из src/lib (тот же текст, что уходит в Code-ноды);
 //   пресеты — sandbox/content.json, записанные прогоны — sandbox/recordings.json
 //   (scripts/record_presets.py); эталон — последний evals/results-*-llm-*.json,
 //   только если он посчитан на текущем evals/cases.jsonl.
-//   node scripts/build_sandbox.js          # записать sandbox/data.json
-//   node scripts/build_sandbox.js --check  # упасть, если data.json устарел
+//   node scripts/build_sandbox.js          # обновить данные и первый экран
+//   node scripts/build_sandbox.js --check  # проверить оба файла
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -93,24 +93,108 @@ function readCase(id) {
   return null;
 }
 
-const data = {
-  categories: html.LABEL_CATEGORY,
-  urgencies: html.LABEL_URGENCY,
-  prompt: triage.TRIAGE_SYSTEM_PROMPT,
-  schema: triage.TRIAGE_SCHEMA,
-  limits,
-  presets,
-  evals,
-};
-const text = JSON.stringify(data, null, 1) + '\n';
-const out = path.join(ROOT, 'sandbox/data.json');
-if (process.argv.includes('--check')) {
-  if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== text) {
-    console.error('устарел sandbox/data.json — запустите node scripts/build_sandbox.js');
-    process.exit(1);
+
+// Фиксированный архив: следующий замер не должен молча заменить октябрьский.
+function comparison() {
+  const file = 'evals/results-2026-10-05-llm-gpt-5.6-terra.json';
+  const archive = readJson(file);
+  if (archive.summary.cases_sha256 !== casesSha) throw Error('Разметка отличается от октябрьской');
+  const { maskPII } = libValues('src/lib/pii.js', ['maskPII']);
+  const graph = JSON.parse(require('./measure_holdout.js').baselineWorkflow());
+  const archived = graph.nodes.find(n => n.name === 'Правила поверх ответа').parameters.jsCode;
+  const apply = new vm.Script('(function(){\n' + archived + '\n})()');
+  const manager = x => x.needs_human === true || x.urgency === 'high';
+  const first = x => Array.isArray(x) ? x[0] : x;
+  const rows = archive.rows.map(({ id, got }) => {
+    const item = readCase(id);
+    const text = maskPII(item.text).text;
+    const json = { text_masked: text, triage: got, result_mode: 'llm' };
+    const { triage, rules: { reasons } } = apply.runInNewContext({ $input: { first: () => ({ json }) } })[0].json;
+    const expected = Object.fromEntries(Object.entries(item.expected).map(([k,v]) => [k, first(v)]));
+    return { id, text, expected, before: got, after: triage, reasons };
+  });
+  const count = fn => rows.filter(fn).length;
+  function scores(key) {
+    return {
+      category: count(x => x[key].category === x.expected.category),
+      urgency: count(x => x[key].urgency === x.expected.urgency),
+      flags: count(x => x.expected.needs_human && x[key].needs_human),
+      needed: count(x => manager(x.expected) && manager(x[key])),
+      extra: count(x => !manager(x.expected) && manager(x[key])),
+      total: count(x => manager(x[key])),
+    };
   }
-} else {
-  fs.writeFileSync(out, text);
-  console.log('собрано: sandbox/data.json, пресетов с записью ' + presets.filter((p) => p.response).length + ' из '
-    + presets.length + ', эталон: ' + (evals ? evals.file : 'нет прогона на текущих кейсах'));
+  const changed = rows.filter(x => manager(x.before) !== manager(x.after));
+  const titles = {
+    'repair-then-rent-out': 'Компрессор',
+    'spam-supplier-offer': 'Поставщик',
+    'other-hello': 'Приветствие',
+    'mixed-move-install-rental': 'Переезд',
+  };
+  if (changed.length !== Object.keys(titles).length) throw Error('Изменился набор маршрутов');
+  const examples = Object.entries(titles).map(([id,title]) => {
+    const x = changed.find(row => row.id === id);
+    if (!x || !manager(x.after)) throw Error('Проверьте маршрут ' + id);
+    return { id, title, text: x.text, category: x.before.category, urgency: x.before.urgency,
+      confidence: x.before.confidence, reasons: x.reasons.map(r => r.text), needed: manager(x.expected) };
+  });
+  return { file, cases: rows.length, expected: scores('expected'), before: scores('before'), after: scores('after'), examples };
 }
+
+// Срезы для показа. Ответы сверяются с полным запросом модели, включая схему.
+// Третий сценарий проходит оба графа с нулевым бюджетом без сетевых вызовов.
+async function priorityDemo() {
+  const { baselineWorkflow } = require('./measure_holdout.js');
+  const { measurePriority } = require('./measure_priority.js');
+  const { runCore, loadWorkflow } = require('../tests/local_core.js');
+  const result = await measurePriority();
+  const old = JSON.parse(baselineWorkflow());
+  const current = loadWorkflow();
+  const env = { LLM_MODEL: 'offline', LLM_API_KEY: 'offline', LLM_BASE_URL: 'http://127.0.0.1:1/v1', DAILY_TOKEN_BUDGET: '0' };
+  const names = { h051: 'Простой склада', h041: 'Доставка сегодня', u030: 'Авария', h039: 'Без спешки', u005: 'Уже починили' };
+  const items = [];
+  const card = x => ({ high: x.urgency === 'high', manager: x.urgency === 'high' || x.needs_human });
+  for (const [id, label] of Object.entries(names)) {
+    const c = result.rows.find(r => r.id === id);
+    const previous = await runCore(c.text, { env, wf: old });
+    const next = await runCore(c.text, { env, wf: current });
+    const r = next.json.response;
+    if (previous.json.response.error !== 'daily_budget' || previous.table.length !== 0 ||
+        next.table.length !== 1 || r.meta.attempts || !r.meta.trace.check.budget_fallback ||
+        r.meta.trace.route.to !== 'manager') throw Error('Неожиданный сценарий лимита ' + id);
+    items.push({ id, label, text: c.text, urgent: c.expected.urgency === 'high',
+      real: [card(c.before), card(c.after)], fault: [card(c.brokenBefore), card(c.brokenAfter)],
+      empty: [null, card(r.result)] });
+  }
+  return { items, totals: result.report.total };
+}
+
+async function build() {
+  const priority = await priorityDemo();
+  const data = {
+    priority,
+    comparison: comparison(),
+    categories: html.LABEL_CATEGORY,
+    urgencies: html.LABEL_URGENCY,
+    prompt: triage.TRIAGE_SYSTEM_PROMPT,
+    schema: triage.TRIAGE_SCHEMA,
+    limits,
+    presets,
+    evals,
+  };
+  const files = {
+    'sandbox/data.json': JSON.stringify(data, null, 1) + '\n',
+    'sandbox/index.html': require('./sandbox_preview')(read('sandbox/index.html'), data),
+  };
+  for (const [file, text] of Object.entries(files)) {
+    if (process.argv.includes('--check')) {
+      if (!fs.existsSync(path.join(ROOT, file)) || read(file) !== text) {
+        throw Error('Устарел ' + file + ' — запустите node scripts/build_sandbox.js');
+      }
+    } else {
+      fs.writeFileSync(path.join(ROOT, file), text);
+      console.log('Собрано: ' + file);
+    }
+  }
+}
+build().catch(e => { console.error(e); process.exitCode = 1; });

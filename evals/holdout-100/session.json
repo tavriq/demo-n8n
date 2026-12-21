@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-17",
+  "source": "528907dfd6ccd7ac322c43b728c72ed1581d3e32",
+  "cases": "ebcdc8a3f6d7d7d02f2ea20e596f9436b213e1b5fb57e19356b2ff71b25ac019",
+  "input": "e4773c632523e83cf2ba031c32740d1d07e7c6a907a381f6756c0b5d6624773f",
+  "workflow": "f1e2550fee63d6f507e8abc4911ef7f9936bb3c32075bedbf6789ce4446f2797",
+  "answers": "eb0585c3f2836302f6cf582a0c14a47abd331a15926b5af4f2204eab8b45f6b5",
+  "requests": 100,
+  "packages": {
+    "mlx": "0.32.5",
+    "mlx-metal": "0.32.5",
+    "mlx-lm": "0.32.2",
+    "transformers": "5.27.1",
+    "tokenizers": "0.23.3"
+  },
+  "seed": 0,
+  "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+  "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
+  "weightsSHA256": "2a73c6c248601ab904e035548abd8e6abb65ea27dcb5f342fb0a8910eb44173f",
+  "formatSuffix": "\n\nФормат ответа — один голый JSON-объект без Markdown и пояснений. Соблюдай эту JSON Schema:\n",
+  "temperature": 0,
+  "maxTokens": 600
+}
